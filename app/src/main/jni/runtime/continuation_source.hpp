@@ -9,13 +9,17 @@ public:
     void BeforeWrite(void* column_array, void* current_text);
     bool Restore(void* column_array, std::string& text) const;
     void RememberDisplay(const QuestWriteBlock& block, const QuestTargetSet& targets);
-    bool DisplaySnapshot(QuestWriteBlock& block, QuestTargetSet& targets) const;
+    using Display = std::pair<QuestWriteBlock, QuestTargetSet>;
+    std::vector<Display> DisplaySnapshots() const;
 private:
     mutable std::mutex mutex_;
     std::unordered_map<void*, std::string> rows_;
-    QuestTargetSet display_targets_;
-    std::string display_scene_, display_language_;
-    std::unordered_map<OrderKey, std::string, OrderKeyHash> display_texts_;
+    struct SavedDisplay {
+        QuestTargetSet targets;
+        std::string language;
+        std::unordered_map<OrderKey, std::string, OrderKeyHash> texts;
+    };
+    std::unordered_map<std::string, SavedDisplay> displays_;
 };
 struct QuestDisplayRows {
     het::utage::Root scenario;

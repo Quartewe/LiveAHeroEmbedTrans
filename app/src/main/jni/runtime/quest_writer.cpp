@@ -586,22 +586,22 @@ bool SetQuestOriginalText(bool original, bool refresh) {
     if (original && !het::utage::api.gchandle_new_weakref) return false;
     auto scenarios = GetQuestDisplayRows();
     g_original_text = original;
-    bool complete = true;
-    for (const auto& live : scenarios) {
-        QuestWriteBlock block;
-        QuestTargetSet targets;
-        if (live.rows->DisplaySnapshot(block, targets)
-            && !WriteQuestBlock(block, targets, false, refresh)) complete = false;
-    }
+    auto apply = [&] {
+        bool complete = true;
+        for (const auto& live : scenarios) {
+            for (const auto& [block, targets] : live.rows->DisplaySnapshots()) {
+                if (!ValidateQuestTargetSet(targets, block.scene_name, block.items.size()) ||
+                    !WriteQuestBlock(block, targets, false, refresh)) complete = false;
+            }
+        }
+        return complete;
+    };
+    const bool complete = apply();
     if (!complete && refresh) {
         // Preserve the previous selection if a captured target can no longer be
         // applied; do not claim a new mode while leaving a partial switch behind.
         g_original_text = !original;
-        for (const auto& live : scenarios) {
-            QuestWriteBlock block;
-            QuestTargetSet targets;
-            if (live.rows->DisplaySnapshot(block, targets)) WriteQuestBlock(block, targets, false, refresh);
-        }
+        apply();
         LOGW("[QuestWriter] could not switch all live display cells");
     }
     return complete;

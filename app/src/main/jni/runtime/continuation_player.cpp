@@ -912,23 +912,26 @@ bool ContinuationOriginalRows::Restore(void* column_array, std::string& text) co
 }
 void ContinuationOriginalRows::RememberDisplay(const QuestWriteBlock& block, const QuestTargetSet& targets) {
     std::lock_guard<std::mutex> lock(mutex_);
-    display_targets_ = targets;
-    display_scene_ = block.scene_name;
-    display_language_ = block.target_lang;
-    for (auto it = display_texts_.begin(); it != display_texts_.end();) {
-        if (!targets.target_map.count(it->first)) it = display_texts_.erase(it);
+    auto& saved = displays_[block.scene_name];
+    saved.targets = targets;
+    if (saved.language != block.target_lang) saved.texts.clear();
+    saved.language = block.target_lang;
+    for (auto it = saved.texts.begin(); it != saved.texts.end();) {
+        if (!targets.target_map.count(it->first)) it = saved.texts.erase(it);
         else ++it;
     }
-    for (const auto& item : block.items) display_texts_[item.order] = item.replacement_text;
+    for (const auto& item : block.items) saved.texts[item.order] = item.replacement_text;
 }
-bool ContinuationOriginalRows::DisplaySnapshot(QuestWriteBlock& block, QuestTargetSet& targets) const {
+std::vector<ContinuationOriginalRows::Display> ContinuationOriginalRows::DisplaySnapshots() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (display_texts_.empty()) return false;
-    targets = display_targets_;
-    block.scene_name = display_scene_;
-    block.target_lang = display_language_;
-    for (const auto& item : display_texts_) block.items.push_back({item.first, item.second});
-    return true;
+    std::vector<Display> result;
+    for (const auto& [scene, saved] : displays_) {
+        if (saved.texts.empty()) continue;
+        QuestWriteBlock block{scene, saved.language, {}};
+        for (const auto& item : saved.texts) block.items.push_back({item.first, item.second});
+        result.emplace_back(std::move(block), saved.targets);
+    }
+    return result;
 }
 std::vector<QuestDisplayRows> GetQuestDisplayRows() {
     using namespace het::continuation;
