@@ -17,3 +17,4 @@ using PageRecVisitor = std::function<bool(Scene, bool, const QuestTargetSet&, co
 bool ParsePageRecScenes(void* data, void* manager, const std::string& entry,
                         std::vector<std::string>& labels, const PageRecVisitor& visit);
 Scene BuildSceneDocument(ScenarioParseResult result);
+void ReuseTableTranslation(const std::string& sheet, const Scene& scene, std::uint64_t epoch);

@@ -119,6 +119,7 @@ bool SubmitExportedScene(Scene scene, std::uint64_t epoch,
         return true;
     }
     if (!IsCurrent(epoch) || !SubmitQuestTargetSet(name, target_set)) return false;
+    ReuseTableTranslation(target_set.scenario_name, scene, epoch);
     const auto status = GetSceneFileStatus(name);
     // Refresh targets on every lookup. Admission dedup must not suppress an
     // already completed Scene's display after re-entry or a missed live patch.

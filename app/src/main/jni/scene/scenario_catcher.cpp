@@ -3,6 +3,9 @@
 #include "block_queue.hpp"
 #include "scene/page_rec.hpp"
 #include "scene/scene_partition.hpp"
+#include "scene/legacy_translation.hpp"
+#include "translation/codec/document_codec.hpp"
+#include "translation/store/scene_store.hpp"
 #include "runtime/continuation_source.hpp"
 #include "runtime/continuation_player.hpp"
 #include "shadowhook.h"
@@ -2335,6 +2338,27 @@ int FindStoryTextColumn(void* command) {
     return FindStoryColumn(command, "Text", &column) ? column : -1;
 }
 
+void ReuseTableTranslation(const std::string& sheet, const Scene& scene, std::uint64_t epoch) {
+    using namespace het::translation;
+    if (sheet == scene.scene || !scene_identity::IsValid(sheet) ||
+        scene_store::Exists(scene.scene) || !scene_store::Exists(sheet)) return;
+    std::string old, captured, error;
+    if (!scene_store::Read(sheet, &old, &error) ||
+        !document_codec::EncodeCapturedScene(scene, &captured, nullptr, &error) ||
+        !het::scene::legacy::Project(old, sheet, scene.target_lang, captured)) {
+        LOGI("[SceneSplit] no matching complete translation scene=%s", scene.scene.c_str());
+        return;
+    }
+    std::lock_guard<std::mutex> transition(capture_transition_mutex);
+    if (capture_pause_epoch.load(std::memory_order_acquire) != epoch ||
+        stop_reason.load(std::memory_order_acquire) == StopReason::user_pause) return;
+    const auto result = scene_store::Commit(scene.scene, captured, false, &error);
+    if (result == SceneCommitResult::committed)
+        LOGI("[SceneSplit] restored scene=%s from=%s", scene.scene.c_str(), sheet.c_str());
+    else if (result == SceneCommitResult::failed)
+        LOGW("[SceneSplit] restore failed scene=%s reason=%s", scene.scene.c_str(), error.c_str());
+}
+
 bool ParsePageRecScenes(void* data, void* manager, const std::string& entry,
                         std::vector<std::string>& labels, const PageRecVisitor& visit) {
     RuntimeScenario table;
@@ -2416,6 +2440,11 @@ bool CatchScenario(
     }
     QuestTargetSet target_set{scenario.result.scene, scenario_data, std::move(output.target_map)};
     if (!SubmitQuestTargetSet(scene_name, target_set)) return false;
+    // Build an extra document only for a first capture with a legacy table on disk.
+    if (scenario.parts.size() > 1 && !het::translation::scene_store::Exists(scene_name)
+        && het::translation::scene_store::Exists(scenario.result.scene)) {
+        ReuseTableTranslation(scenario.result.scene, BuildSceneDocument(output.result), captured_epoch);
+    }
     const auto status = GetSceneFileStatus(scene_name);
 
     {
