@@ -1047,6 +1047,31 @@ static std::string OutputLabel(const std::string& label) {
     return label == kVirtualExit ? std::string() : label;
 }
 
+// Two alternatives can each send the player to the unread sibling, then
+// leave through the same conditional exit. Using either sibling as the merge
+// strands that exit outside the branch. Only normalize the assembly view,
+// never the original jumps used for live playback.
+static void ResolveMutualChoices(std::vector<LabelBlock>& blocks,
+                                 const std::unordered_map<std::string, size_t>& indices) {
+    for (const auto& owner : blocks) {
+        for (const auto& item : owner.scene_items) {
+            const auto* choice = std::get_if<ChoiceBlock>(&item.value);
+            if (!choice || choice->branches.size() != 2) continue;
+            auto left = indices.find(choice->branches[0].target_label);
+            auto right = indices.find(choice->branches[1].target_label);
+            if (left == indices.end() || right == indices.end()) continue;
+            auto& a = blocks[left->second];
+            auto& b = blocks[right->second];
+            if (a.jumps.size() != 2 || b.jumps.size() != 2 ||
+                a.continuation != b.label || b.continuation != a.label ||
+                a.jumps.front().condition.empty() || b.jumps.front().condition.empty()) continue;
+            const auto& exit = a.jumps.front().target_label;
+            if (exit == b.jumps.front().target_label && exit != a.label && exit != b.label &&
+                indices.count(exit)) a.continuation = b.continuation = exit;
+        }
+    }
+}
+
 static bool AnalyzeLabelBlocks(
     std::vector<LabelBlock>* blocks,
     const std::unordered_map<std::string, size_t>& label_indices) {
@@ -1054,6 +1079,7 @@ static bool AnalyzeLabelBlocks(
         return false;
     }
 
+    ResolveMutualChoices(*blocks, label_indices);
     for (LabelBlock& block : *blocks) {
         CoalesceParallelIfEdges(&block);
     }
