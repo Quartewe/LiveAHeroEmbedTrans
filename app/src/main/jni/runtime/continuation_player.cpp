@@ -3,6 +3,7 @@
 #include "runtime/continuation_sheet.hpp"
 #include "runtime/choice_back.hpp"
 #include "scene/choice_join.hpp"
+#include "scene/scene_partition.hpp"
 #include "bridge/jni_bridge.hpp"
 #include "rapidjson/stringbuffer.h"
 #include "rapidjson/writer.h"
@@ -42,7 +43,8 @@ struct Source {
 struct LiveScenario {
     uint32_t weak;
     ContinuationOriginalRows originals;
-    std::shared_ptr<Source> published;
+    std::unordered_map<std::string, std::string> owners;
+    std::unordered_map<std::string, std::shared_ptr<Source>> published;
     explicit LiveScenario(uint32_t handle) : weak(handle) {}
     ~LiveScenario() { api.gchandle_free(weak); }
 };
@@ -141,10 +143,14 @@ std::shared_ptr<LiveScenario> GetLive(void* scenario) {
     if (!weak) return {};
     return sources[scenario] = std::make_shared<LiveScenario>(weak);
 }
-std::shared_ptr<Source> FindSource(void* scenario) {
+std::shared_ptr<Source> FindSource(void* scenario, const std::string& label) {
     std::lock_guard<std::mutex> lock(sourcesMutex);
     auto live = FindLive(scenario);
-    return live ? live->published : nullptr;
+    if (!live) return {};
+    auto owner = live->owners.find(het::scene::BareLabel(label));
+    if (owner == live->owners.end()) return {};
+    auto source = live->published.find(owner->second);
+    return source == live->published.end() ? nullptr : source->second;
 }
 struct JavaCall {
     JNIEnv* env = nullptr;
@@ -526,7 +532,7 @@ void Show(void* manager, const void* method) {
             auto method =
                 manager ? api.Method(api.object_get_class(manager), "FindScenarioData", 1) : nullptr;
             void* actual = method ? FindScenarioDataForPosition(manager, merge.Get(), method) : nullptr;
-            auto source = FindSource(actual);
+            auto source = FindSource(actual, next.merge);
             if (!source || source->scene != next.scene || source->hash != next.hash)
                 next = {};
         }
@@ -599,6 +605,21 @@ void AddHistory(void* self, void* selection, const void* method) {
 }
 } // namespace
 
+void RegisterSceneLabels(void* scenario, std::unordered_map<std::string, std::string> owners) {
+    auto live = GetLive(scenario);
+    if (!live) return;
+    std::lock_guard<std::mutex> lock(sourcesMutex);
+    live->owners = std::move(owners);
+}
+
+std::string SceneForLabel(void* scenario, const std::string& label) {
+    std::lock_guard<std::mutex> lock(sourcesMutex);
+    auto live = FindLive(scenario);
+    if (!live) return {};
+    auto owner = live->owners.find(het::scene::BareLabel(label));
+    return owner == live->owners.end() ? std::string{} : owner->second;
+}
+
 void Publish(void* scenario, const ScenarioParseResult& parsed, const QuestPtrSet& targets) {
     if (!runtime::BusinessEnabled() || !scenario || targets.empty())
         return;
@@ -609,7 +630,9 @@ void Publish(void* scenario, const ScenarioParseResult& parsed, const QuestPtrSe
     for (const auto& target : targets)
         pages[target.second].push_back(target.first);
     auto keepPublished = [&] {
-        const auto& previous = live->published;
+        auto it = live->published.find(parsed.scene);
+        if (it == live->published.end()) return false;
+        const auto& previous = it->second;
         if (!previous || (previous->nextContext.empty() && !parsed.continuation_flow.empty())) return false;
         if (proof.original_hash.empty()) return true;
         if (previous->hash != proof.original_hash) return false;
@@ -640,7 +663,7 @@ void Publish(void* scenario, const ScenarioParseResult& parsed, const QuestPtrSe
     std::lock_guard<std::mutex> lock(sourcesMutex);
     if (keepPublished()) return;
     s->pages = std::move(pages);
-    live->published = std::move(s);
+    live->published[parsed.scene] = std::move(s);
 }
 bool IsTemporary(void* scenario) {
     if (!runtime::BusinessEnabled() || !scenario)
@@ -725,7 +748,7 @@ void BeginPage(void* engine, void* page) {
     currentEngine = Root(engine);
     currentLabel = PageLabel(page);
     void* scenario = PageScenario(engine, page);
-    currentSource = FindSource(scenario);
+    currentSource = FindSource(scenario, currentLabel);
     currentSheet = SheetFor(scenario);
     enteringSheet = false;
 }

@@ -11,10 +11,9 @@ void ExportPageRecScenarios(
     std::uint64_t captured_epoch,
     const std::function<void*(const std::string&)>& resolve);
 
-// Reports target-language official text separately so export can finish while
-// task admission skips the Scene. Outputs are valid only when parsing succeeds.
-bool ParsePageRecScene(void* scenario_data, void* data_manager, const std::string& entry_label,
-                      Scene* scene, std::vector<std::string>* labels,
-                      bool* has_complete_target_official_translation,
-                      QuestTargetSet* target_set);
+// Visits one independent Scene at a time on the hook thread. A failed visit
+// leaves the sheet pending, successful siblings remain deduplicated.
+using PageRecVisitor = std::function<bool(Scene, bool, const QuestTargetSet&, const std::string&)>;
+bool ParsePageRecScenes(void* data, void* manager, const std::string& entry,
+                        std::vector<std::string>& labels, const PageRecVisitor& visit);
 Scene BuildSceneDocument(ScenarioParseResult result);

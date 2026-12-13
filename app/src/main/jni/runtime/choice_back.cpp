@@ -193,6 +193,8 @@ std::string SceneForPage(void* page) {
     const void* method = api.Method(api.object_get_class(manager.Get()), "FindScenarioData", 1);
     if (!method) return {};
     Root scenario(FindScenarioDataForPosition(manager.Get(), label.Get(), method));
+    auto owner = continuation::SceneForLabel(scenario.Get(), api.Text(label.Get()));
+    if (!owner.empty()) return owner;
     Root name(api.Get(scenario.Get(), "get_Name"));
     if (!name.Get()) return {};
     const int32_t length = api.string_length(name.Get());
@@ -540,10 +542,6 @@ void ProcessOpenStory() {
 
 bool InstallChoiceBack(het::runtime::HookBatch& batch, std::string& error) {
     return InstallHooks(batch, error);
-}
-
-std::string ReadScenarioQuestLabel(void*, void*) {
-    return {};
 }
 
 void PumpChoiceBack() {

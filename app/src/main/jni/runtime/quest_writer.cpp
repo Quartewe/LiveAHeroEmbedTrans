@@ -81,7 +81,7 @@ namespace {
         const auto& scenario = layout.adv_scenario_data;
 
         std::string scenario_name = read_il2cpp_string(read_ptr(target_set.scenario_data_ptr, scenario.name));
-        if (scenario_name != scene_name) {
+        if (scenario_name.empty() || scenario_name != target_set.scenario_name) {
             LOGW("[ValidateQuestTargetSet] scenario_name is invalid: %s, scene_name: %s", scenario_name.c_str(), scene_name.c_str());
             return false;
         }
@@ -687,7 +687,8 @@ bool StartQuestWriter(void* invoke, const het::runtime::LoadedImage& image, std:
 }
 
 bool SubmitQuestTargetSet(const std::string& scene_name, const QuestTargetSet& target_set) {
-    if (scene_name.empty() || target_set.scenario_data_ptr == nullptr || target_set.target_map.empty()) {
+    if (scene_name.empty() || target_set.scenario_name.empty() ||
+            target_set.scenario_data_ptr == nullptr || target_set.target_map.empty()) {
         LOGW("[SubmitQuestTargetSet] scene_name is empty or target_set is invalid");
         return false;
     }

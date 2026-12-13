@@ -1,8 +1,6 @@
 #include "scene/page_rec.hpp"
-#include "scene/scene_identity.hpp"
 #include "translation/codec/document_codec.hpp"
 #include "translation/native_translation_pipeline.hpp"
-#include "runtime/choice_back.hpp"
 #include "runtime/continuation_player.hpp"
 #include "runtime/continuation_source.hpp"
 
@@ -111,7 +109,7 @@ bool SubmitExportedScene(Scene scene, std::uint64_t epoch,
         // Keep the PageRec export's language policy. Continuation identity and
         // the normal Scene use the actual original rows from this same table.
         return CatchScenario(target_set.scenario_data_ptr, entry_label, std::move(lease),
-                             epoch, scene.quest_label, data_manager);
+                             epoch, data_manager);
     }
     if (!BackfillSceneQuestLabel(name, scene.quest_label, epoch)) return false;
     if (!BackfillCapturedStage(scene,epoch)) return false;
@@ -201,29 +199,25 @@ void ExportPageRecScenarios(
         if (!valid_ptr(data) || !IsCurrent(epoch) || IsContinuationScenario(data)) return;
         const std::string name = read_il2cpp_string(
             read_ptr(data, het::runtime::Snapshot().layout.adv_scenario_data.name));
-        if (!het::translation::scene_identity::IsValid(name)) return;
+        if (name.empty()) return;
         // A failed bucket can contain hundreds of initialized labels. Retry
         // once on the next lookup, not once per label in the same sweep.
         if (!attempted.insert(name).second) return;
-        Scene scene;
-        QuestTargetSet target_set;
         std::vector<std::string> labels;
-        bool has_complete_target_official_translation = false;
-        if (!ParsePageRecScene(data, data_manager, entry, &scene, &labels,
-                               &has_complete_target_official_translation, &target_set)) return;
-        scene.quest_label = ReadScenarioQuestLabel(data, data_manager);
-        auto source = std::move(scene.continuation_source);
-        scene.continuation_source = {};
-        if (!WriteScene(scene, epoch)) {
-            LOGW("[PageRec] export deferred scene=%s; retry on next lookup", name.c_str());
-            return;
-        }
-        scene.continuation_source = std::move(source);
-        if (!SubmitExportedScene(std::move(scene), epoch,
-                                 has_complete_target_official_translation, target_set, batch, data_manager, entry)) {
-            // Keep initialized labels pending when sync/pause/admission wins.
-            return;
-        }
+        auto visit = [&](Scene scene, bool complete, const QuestTargetSet& targets,
+                         const std::string& root) {
+            if (!IsCurrent(epoch)) return false;
+            auto source = std::move(scene.continuation_source);
+            scene.continuation_source = {};
+            if (!WriteScene(scene, epoch)) {
+                LOGW("[PageRec] export deferred scene=%s", scene.scene.c_str());
+                return false;
+            }
+            scene.continuation_source = std::move(source);
+            return SubmitExportedScene(std::move(scene), epoch, complete, targets,
+                                       batch, data_manager, root);
+        };
+        if (!ParsePageRecScenes(data, data_manager, entry, labels, visit)) return;
         std::lock_guard<std::mutex> lock(labels_mutex);
         for (const auto& label : labels) {
             covered.insert(label);

@@ -1,6 +1,5 @@
 #include "translation/native_translation_pipeline.hpp"
 #include "housamo.hpp"
-#include "scene/scene_identity.hpp"
 #include "scene/page_rec.hpp"
 #include "shadowhook.h"
 #include "runtime/choice_back.hpp"
@@ -73,35 +72,9 @@ static void* HookFindScenarioData(void* self, void* label, void* method) {
         return scenario_data;
     }
 
-    const auto& scenario_layout = het::runtime::Snapshot().layout.adv_scenario_data;
-    const std::string scene_name = read_il2cpp_string(
-        read_ptr(scenario_data, scenario_layout.name));
-    if (!het::translation::scene_identity::IsValid(scene_name)) {
-        LOGW(
-            "[FindScenarioData] invalid scenario scene name entry=%s",
-            entry_label.c_str());
-        return scenario_data;
-    }
-
-    auto production_lease = EnterSceneProduction(scene_name);
-    if (!production_lease.allowed()) {
-        ReportSceneProductionRejected(scene_name, production_lease.reason());
-        LOGI(
-            "[FindScenarioData] Scene production rejected scene=%s reason=%d",
-            scene_name.c_str(),
-            static_cast<int>(production_lease.reason())
-        );
-        return scenario_data;
-    }
-
-    if (!CatchScenario(
-            scenario_data,
-            entry_label,
-            std::move(production_lease),
-            captured_epoch,
-            ReadScenarioQuestLabel(scenario_data, self), self)) {
-        LOGE("[FindScenarioData] failed to catch scenario scene=%s entry=%s",
-             scene_name.c_str(), entry_label.c_str());
+    // Admission is per logical Scene, after resolving this entry's owner.
+    if (!CatchScenario(scenario_data, entry_label, {}, captured_epoch, self)) {
+        LOGE("[FindScenarioData] failed to catch entry=%s", entry_label.c_str());
     }
     return scenario_data;
 }

@@ -2,6 +2,7 @@
 #include "translation/native_translation_pipeline.hpp"
 #include "block_queue.hpp"
 #include "scene/page_rec.hpp"
+#include "scene/scene_partition.hpp"
 #include "runtime/continuation_source.hpp"
 #include "runtime/continuation_player.hpp"
 #include "shadowhook.h"
@@ -25,7 +26,8 @@ static std::mutex caught_mutex;
 // from an older generation may finish after pause has cleared the map and a
 // newer generation has inserted the same scenario key.  Epoch matching keeps
 // the old worker from erasing the newer marker on a late parse failure.
-static std::unordered_map<uintptr_t, std::uint64_t> caught_scenarios;
+using CaptureKey = std::pair<uintptr_t, std::string>;
+static std::map<CaptureKey, std::uint64_t> caught_scenarios;
 
 void SetCapturePaused(bool paused) {
     std::lock_guard<std::mutex> transition_lock(capture_transition_mutex);
@@ -90,6 +92,9 @@ struct RuntimeScenario {
     ScenarioResult result;
     std::unordered_map<std::string, RuntimeLabelNode> labels;
     std::vector<std::string> label_order;
+    std::vector<ContinuationLabelFlow> flow;
+    std::vector<het::scene::Part> parts;
+    std::unordered_map<std::string, size_t> owners;
 };
 
 struct ParseStats {
@@ -124,13 +129,6 @@ struct OrderedJump {
 };
 
 struct PageParseResult {
-    enum class TransferKind { jump, conditionalJump, choice, beginIf, elseIf, otherwise, endIf, exit };
-    struct Transfer {
-        OrderKey order;
-        std::vector<std::string> targets;
-        TransferKind kind;
-    };
-    std::vector<Transfer> transfers;
     std::vector<StageState> stage_states;
     bool ok = false;
     int label_index = -1;
@@ -151,7 +149,7 @@ struct PageParseResult {
 };
 
 static void ForgetCaughtScenario(
-    uintptr_t scenario_key,
+    const CaptureKey& scenario_key,
     std::uint64_t captured_epoch) {
     std::lock_guard<std::mutex> transition_lock(capture_transition_mutex);
     std::lock_guard<std::mutex> lock(caught_mutex);
@@ -606,7 +604,8 @@ static bool ParseScenarioLabels(
         runtime_node.next_label = next_label;
         runtime_node.label_data = label_data;
         runtime_node.page_count = pages.ok ? pages.size : 0;
-        out->labels[label] = runtime_node;
+        if (!out->labels.emplace(label, runtime_node).second) return false;
+        out->label_order.push_back(label);
 
         ScenarioLabelNode public_node;
         public_node.label = label;
@@ -623,49 +622,21 @@ static void BuildLabelOrder(RuntimeScenario* scenario) {
         return;
     }
 
-    std::string start = scenario->result.scene;
-    if (scenario->labels.find(start) == scenario->labels.end()) {
-        start = scenario->result.entry_label;
-    }
-
-    if (scenario->labels.find(start) == scenario->labels.end()) {
-        start = scenario->labels.begin()->first;
-        LOGW("[ScenarioCatcher] neither scenario name nor entry label found, fallback=%s",
-             start.c_str());
-    }
-
+    // Follow the sheet's Next chain, then detached chains in insertion order.
+    // Neither the requested branch nor unordered_map iteration may number pages.
+    auto insertion_order = std::move(scenario->label_order);
+    scenario->label_order.clear();
     std::unordered_set<std::string> visited;
-    std::string current = start;
-
-    while (!current.empty() && scenario->label_order.size() < scenario->labels.size()) {
-        if (!visited.insert(current).second) {
-            LOGW("[ScenarioCatcher] label Next loop at %s", current.c_str());
-            break;
+    auto append = [&](std::string current) {
+        while (!current.empty() && visited.insert(current).second) {
+            auto it = scenario->labels.find(current);
+            if (it == scenario->labels.end()) break;
+            scenario->label_order.push_back(current);
+            current = it->second.next_label;
         }
-
-        auto it = scenario->labels.find(current);
-        if (it == scenario->labels.end()) {
-            LOGW("[ScenarioCatcher] missing Next target %s", current.c_str());
-            break;
-        }
-
-        scenario->label_order.push_back(current);
-        current = it->second.next_label;
-    }
-
-    std::vector<std::string> unvisited;
-    for (const auto& pair : scenario->labels) {
-        if (visited.find(pair.first) == visited.end()) {
-            unvisited.push_back(pair.first);
-        }
-    }
-
-    std::sort(unvisited.begin(), unvisited.end());
-    for (const auto& label : unvisited) {
-        LOGW("[ScenarioCatcher] append unvisited label=%s", label.c_str());
-        scenario->label_order.push_back(label);
-    }
-
+    };
+    append(scenario->result.scene);
+    for (const auto& label : insertion_order) append(label);
     scenario->result.label_order = scenario->label_order;
 }
 
@@ -681,67 +652,105 @@ struct LabelBlock {
 
 static constexpr const char* kVirtualExit = "\x1fHET_VIRTUAL_EXIT";
 
-// Extraction can nest a whole single-target branch under a choice. Playback
-// instead needs the earliest actual label shared by its original routes.
-static void BuildContinuationFlow(const std::vector<PageParseResult>& pages,
-                                  const std::vector<LabelBlock>& labels,
-                                  const std::unordered_map<std::string, size_t>& indices,
-                                  ScenarioParseResult& parsed) {
-    auto index = [&](const std::string& label) {
-        auto found = indices.find(label);
-        return found == indices.end() ? -1 : static_cast<int>(found->second);
+// Read transfers once per sheet, even for official or empty rows. The same
+// edges drive Scene ownership and continuation joins. No text is consumed here.
+static bool PrepareScenario(void* data, const std::string& entry, RuntimeScenario& table) {
+    if (!ParseScenarioLabels(data, entry, &table) || table.result.scene.empty()) return false;
+    BuildLabelOrder(&table);
+    const auto& names = table.label_order;
+    const auto& layout = het::runtime::Snapshot().layout;
+    std::unordered_map<std::string, int> index;
+    for (size_t i = 0; i < names.size(); ++i) {
+        if (!index.emplace(het::scene::BareLabel(names[i]), static_cast<int>(i)).second)
+            return false;
+    }
+    auto resolve = [&](const std::string& name) {
+        auto it = index.find(het::scene::BareLabel(name));
+        return it == index.end() ? -1 : it->second;
     };
-    auto& flow = parsed.continuation_flow;
-    flow.resize(labels.size());
-    using Kind = PageParseResult::TransferKind;
-    struct Conditional {
-        bool entered;
-        bool fallsThrough = false;
-        bool hasElse = false;
-    };
-    std::vector<std::vector<Conditional>> conditions(labels.size());
-    std::vector<bool> reachable(labels.size(), true);
-    for (const auto& page : pages) {
-        const int label = page.label_index;
-        auto& current = flow[label];
-        for (const auto& transfer : page.transfers) {
-            auto& stack = conditions[label];
-            if (reachable[label] && current.stop.label_index < 0) {
-                current.stop = transfer.order;
-                if (transfer.kind == Kind::jump)
-                    current.next_context = index(transfer.targets.front());
-            }
-            if (transfer.kind == Kind::beginIf) {
-                stack.push_back({reachable[label]});
-                continue;
-            }
-            if (transfer.kind == Kind::elseIf || transfer.kind == Kind::otherwise || transfer.kind == Kind::endIf) {
-                if (stack.empty()) {
-                    current.targets.push_back(-1);
+
+    std::vector<het::scene::LabelFlow> flows(names.size());
+    table.flow.resize(names.size());
+    bool implicit = names.front() == table.result.scene;
+    using Op = het::scene::LabelFlow::Op;
+    for (size_t i = 0; i < names.size(); ++i) {
+        auto& node = table.labels.at(names[i]);
+        auto& flow = flows[i];
+        auto& context = table.flow[i];
+        auto pages = ReadList(read_ptr(node.label_data, layout.scenario_label_data.page_data_list), 8192);
+        if (!pages.ok) return false;
+        for (int p = 0; p < pages.size; ++p) {
+            void* page = ListElement(pages, p);
+            if (!valid_ptr(page)) return false;
+            const auto& pageLayout = layout.adv_scenario_page_data;
+            const auto commands = ReadList(read_ptr(page, pageLayout.command_list), 4096);
+            if (!commands.ok) return false;
+            for (int c = 0; c < commands.size; ++c) {
+                void* command = ListElement(commands, c);
+                if (!valid_ptr(command)) continue;
+                const auto type = read_il2cpp_string(read_ptr(command, layout.adv_command.type));
+                Op op;
+                std::string target;
+                std::string condition;
+                if (type == "Selection" || type == "Jump") {
+                    if (!ReadNamedRowStringColumn(command, "Arg2", &condition)) return false;
+                }
+                if (type == "Selection") {
+                    op = Op::choice;
+                    target = ReadSelectionJumpLabel(command);
+                } else if (type == "Jump") {
+                    op = condition.empty() ? Op::jump : Op::conditionalJump;
+                    target = ReadJumpLabel(command);
+                } else if (type == "If") op = Op::beginIf;
+                else if (type == "ElseIf") op = Op::elseIf;
+                else if (type == "Else") op = Op::otherwise;
+                else if (type == "EndIf") op = Op::endIf;
+                else if (type == "EndScenario" || type == "EndSubroutine" ||
+                         type == "EndThread" || type == "EndSceneGallery") op = Op::exit;
+                else if (type == "SelectionClick" || type == "JumpRandom" ||
+                         type == "JumpSubroutine" || type == "JumpSubroutineRandom") {
+                    flow.valid = false;
+                    op = Op::exit;
+                } else {
+                    if (i == 0 && type == "Text") implicit = false;
                     continue;
                 }
-                auto& arm = stack.back();
-                arm.fallsThrough |= reachable[label];
-                if (transfer.kind == Kind::endIf) {
-                    reachable[label] = arm.fallsThrough || (arm.entered && !arm.hasElse);
-                    stack.pop_back();
-                } else {
-                    reachable[label] = arm.entered;
-                    arm.hasElse = transfer.kind == Kind::otherwise;
+                if (i == 0) implicit = false;
+                const int dest = resolve(target);
+                if (dest < 0 && !target.empty() && het::scene::BareLabel(target) != "end")
+                    flow.valid = false;
+                if (flow.reachable && context.stop.label_index < 0) {
+                    context.stop = {static_cast<int>(i), read_int(page, pageLayout.page_no), c, 0};
+                    if (op == Op::jump) context.next_context = dest;
                 }
-                continue;
+                flow.Add(op, dest, !condition.empty());
             }
-            if (!reachable[label]) continue;
-            for (const auto& target : transfer.targets) current.targets.push_back(index(target));
-            reachable[label] = transfer.kind == Kind::conditionalJump;
+        }
+        const int next = resolve(node.next_label);
+        flow.Finish(next);
+        if (context.stop.label_index < 0) context.next_context = next;
+        if (!flow.reachable) node.next_label.clear();
+    }
+    table.parts = het::scene::Partition(table.result.scene, names, flows, implicit);
+    std::unordered_map<std::string, std::string> sceneForLabel;
+    for (size_t i = 0; i < table.parts.size(); ++i) {
+        auto& part = table.parts[i];
+        // A full-width digit occurs in a LAH sheet name. Keep the exact name
+        // for object validation and use its safe entry for the filename.
+        if (!het::translation::scene_identity::IsValid(part.scene)) part.scene = part.entry;
+        if (!het::translation::scene_identity::IsValid(part.scene)) return false;
+        for (size_t j : part.labels) {
+            table.flow[j].targets = std::move(flows[j].targets);
+            // The implicit sheet label is a lookup alias, not a player
+            // choice. Wait for a real label before admitting an ordinary task.
+            if (implicit && j == 0 && table.parts.size() > 1) continue;
+            auto label = het::scene::BareLabel(names[j]);
+            table.owners.emplace(label, i);
+            sceneForLabel.emplace(label, part.scene);
         }
     }
-    for (size_t i = 0; i < labels.size(); ++i) {
-        int next = index(labels[i].next_label);
-        if (!conditions[i].empty()) flow[i].targets.push_back(-1);
-        if (reachable[i]) flow[i].targets.push_back(next);
-        if (flow[i].stop.label_index < 0) flow[i].next_context = next;
-    }
+    het::continuation::RegisterSceneLabels(data, std::move(sceneForLabel));
+    return !table.parts.empty();
 }
 
 static bool OrderedJumpLess(const OrderedJump& a, const OrderedJump& b) {
@@ -1578,11 +1587,13 @@ static std::vector<ContinuationPosition> CompareProjectionPositions(
 
 class ScenarioParseRunner {
 public:
-    explicit ScenarioParseRunner(const RuntimeScenario& scenario, bool page_rec = false,
+    ScenarioParseRunner(const RuntimeScenario& scenario, const het::scene::Part& part,
+                        bool page_rec = false,
                                  bool retain_official = false)
-        : scenario_(scenario), page_rec_(page_rec), retain_official_(page_rec || retain_official),
+        : scenario_(scenario), part_(part), page_rec_(page_rec), retain_official_(page_rec || retain_official),
           collect_original_(page_rec && retain_official), collect_flow_(retain_official),
-          originals_((!page_rec || collect_original_) ? GetContinuationOriginalRows(scenario.instance) : nullptr) {}
+          originals_((!page_rec || g_runtime_config.enable_page_rec_tasks)
+              ? GetContinuationOriginalRows(scenario.instance) : nullptr) {}
 
     std::string RawLanguage() const {
         switch (language_mask_) {
@@ -1603,7 +1614,7 @@ public:
         if (different_projection_rows_) {
             // An added or missing option can change choice grouping/sub_index in the JP projection.
             // Use the ordinary parser's actual tree instead of substituting an empty string.
-            ScenarioParseRunner jp(scenario_, false, true);
+            ScenarioParseRunner jp(scenario_, part_, false, true);
             auto rows = jp.Run();
             if (rows.status != ScenarioParseStatus::ok) return {};
             original_document = EncodeContinuationSource(rows.result);
@@ -1619,9 +1630,10 @@ public:
     }
 
     ScenarioParseOutput Run() {
-        result_.scene = scenario_.result.scene;
+        result_.scene = part_.scene;
+        result_.quest_label = part_.entry;
         result_.stage.labels = scenario_.label_order;
-        result_.entry_label = scenario_.result.entry_label;
+        result_.entry_label = part_.entry.empty() ? scenario_.result.entry_label : part_.entry;
 
         if (!page_rec_) StartWorkers();
         size_t submitted_jobs = SubmitJobs();
@@ -1724,7 +1736,7 @@ private:
     size_t SubmitJobs() {
         size_t submitted_jobs = 0;
 
-        for (size_t label_index = 0; label_index < scenario_.label_order.size(); ++label_index) {
+        for (size_t label_index : part_.labels) {
             if (ShouldAbort()) {
                 break;
             }
@@ -1860,12 +1872,13 @@ private:
         }
 
         std::vector<LabelBlock> label_blocks;
-        label_blocks.reserve(scenario_.label_order.size());
+        label_blocks.reserve(part_.labels.size());
 
         std::unordered_map<std::string, size_t> label_indices;
-        label_indices.reserve(scenario_.label_order.size());
+        label_indices.reserve(part_.labels.size());
 
-        for (const std::string& label_name : scenario_.label_order) {
+        for (size_t label_index : part_.labels) {
+            const auto& label_name = scenario_.label_order[label_index];
             auto runtime_it = scenario_.labels.find(label_name);
             if (runtime_it == scenario_.labels.end()) {
                 LOGE("[ScenarioCatcher] ordered label missing from runtime map label=%s",
@@ -1895,7 +1908,7 @@ private:
             }
 
             if (result.label_index < 0
-                || static_cast<size_t>(result.label_index) >= label_blocks.size()) {
+                || static_cast<size_t>(result.label_index) >= scenario_.label_order.size()) {
                 LOGE("[ScenarioCatcher] page result label index out of range index=%d size=%zu",
                      result.label_index,
                      label_blocks.size());
@@ -1914,13 +1927,12 @@ private:
 
             MoveAppend(result_.protect, result.protect);
             MoveAppend(result_.stage.states,result.stage_states);
-            LabelBlock& block = label_blocks[static_cast<size_t>(result.label_index)];
+            LabelBlock& block = label_blocks[label_indices.at(scenario_.label_order[result.label_index])];
             MoveAppend(block.jumps, result.jumps);
             MoveAppend(block.scene_items, result.scene_items);
         }
 
-        if (collect_flow_)
-            BuildContinuationFlow(page_results, label_blocks, label_indices, result_);
+        if (collect_flow_) result_.continuation_flow = scenario_.flow;
 
         for (LabelBlock& block : label_blocks) {
             if (!InitializeContinuation(&block)) {
@@ -2003,13 +2015,13 @@ private:
             if (collect_original_ || raw_text.empty()) {
                 void* column_array = nullptr;
                 japanese = ReadRowStringColumn(cmd_item, raw_column, &column_array);
+                // A sibling capture can revisit this table after writeback.
+                // Restore the original cell before selecting the JP fallback.
+                if (originals_ && originals_->Restore(column_array, japanese))
+                    raw_was_replaced_ = true;
                 if (raw_text.empty()) {
                     raw_text = japanese;
                     language = 4;
-                }
-                if (originals_ && originals_->Restore(column_array, japanese)) {
-                    raw_was_replaced_ = true;
-                    if (raw_text.empty() && !japanese.empty()) different_projection_rows_ = true;
                 }
             }
             if (!raw_text.empty()) language_mask_ |= language;
@@ -2147,33 +2159,6 @@ private:
                      scenario_.result.scene.c_str(), job.label.c_str(), page_no, i);
                 return result;
             }
-            if (collect_flow_) {
-                // Control flow belongs to the command even when its localized text is empty.
-                using Kind = PageParseResult::TransferKind;
-                OrderKey order{result.label_index, page_no, i, 0};
-                auto& transfers = result.transfers;
-                if (type == "Selection") {
-                    if (transfers.empty() || transfers.back().kind != Kind::choice ||
-                        transfers.back().order.cmd_index + static_cast<int>(transfers.back().targets.size()) != i)
-                        transfers.push_back({order, {}, Kind::choice});
-                    transfers.back().targets.push_back(ReadSelectionJumpLabel(cmd_item));
-                } else if (type == "Jump") {
-                    bool conditional = !jump_condition.empty();
-                    transfers.push_back({order, {ReadJumpLabel(cmd_item)}, conditional ? Kind::conditionalJump : Kind::jump});
-                } else if (type == "If") {
-                    transfers.push_back({order, {}, Kind::beginIf});
-                } else if (type == "ElseIf") {
-                    transfers.push_back({order, {}, Kind::elseIf});
-                } else if (type == "Else") {
-                    transfers.push_back({order, {}, Kind::otherwise});
-                } else if (type == "EndIf") {
-                    transfers.push_back({order, {}, Kind::endIf});
-                } else if (type == "EndScenario" || type == "EndSubroutine" || type == "EndThread" ||
-                           type == "EndSceneGallery" || type == "SelectionClick" || type == "JumpRandom" ||
-                           type == "JumpSubroutine" || type == "JumpSubroutineRandom") {
-                    transfers.push_back({order, {""}, Kind::exit});
-                }
-            }
             void* row=read_ptr(cmd_item,cmd.row_data);
             if (row && (type=="Character" || type=="CharacterOff" || type=="Bg" || type=="BgOff")) {
                 const auto columns=StageColumns(cmd_item);
@@ -2300,6 +2285,7 @@ private:
 
 private:
     const RuntimeScenario& scenario_;
+    const het::scene::Part& part_;
     const bool page_rec_;
     const bool retain_official_;
     // PageRec processes its ordered pages on the lookup thread. The alternate
@@ -2330,9 +2316,10 @@ private:
     ParseStats total_stats_;
 };
 
-static ScenarioParseOutput ParseScenarioToResult(const RuntimeScenario& scenario) {
+static ScenarioParseOutput ParseScenarioToResult(const RuntimeScenario& scenario,
+                                                 const het::scene::Part& part) {
     const bool enabled = het::continuation::CaptureEnabled();
-    ScenarioParseRunner runner(scenario, false, enabled);
+    ScenarioParseRunner runner(scenario, part, false, enabled);
     auto output = runner.Run();
     if (enabled && output.status == ScenarioParseStatus::ok && !output.target_map.empty()) {
         auto hash = HashContinuationSource(EncodeContinuationSource(output.result));
@@ -2348,30 +2335,33 @@ int FindStoryTextColumn(void* command) {
     return FindStoryColumn(command, "Text", &column) ? column : -1;
 }
 
-bool ParsePageRecScene(void* scenario_data, void* data_manager, const std::string& entry_label,
-                      Scene* scene, std::vector<std::string>* labels,
-                      bool* has_complete_target_official_translation,
-                      QuestTargetSet* target_set) {
-    RuntimeScenario scenario;
-    if (!ParseScenarioLabels(scenario_data, entry_label, &scenario)) return false;
-    BuildLabelOrder(&scenario);
+bool ParsePageRecScenes(void* data, void* manager, const std::string& entry,
+                        std::vector<std::string>& labels, const PageRecVisitor& visit) {
+    RuntimeScenario table;
+    if (!PrepareScenario(data, entry, table)) return false;
     const bool continuation = g_runtime_config.enable_page_rec_tasks && het::continuation::CaptureEnabled();
-    ScenarioParseRunner runner(scenario, true, continuation);
-    auto output = runner.Run();
-    if (output.status != ScenarioParseStatus::ok) return false;
-    CompleteStage(output.result.stage,data_manager);
-    if (continuation && !output.target_map.empty()) {
-        output.result.continuation_source = runner.PageRecSource(output.result);
-        if (!output.result.continuation_source.original_hash.empty())
-            PublishContinuationSource(scenario_data, output.result, output.target_map);
+    bool complete = true;
+    for (const auto& part : table.parts) {
+        ScenarioParseRunner runner(table, part, true, continuation);
+        auto output = runner.Run();
+        if (output.status != ScenarioParseStatus::ok) {
+            complete = false;
+            continue;
+        }
+        CompleteStage(output.result.stage, manager);
+        if (continuation && !output.target_map.empty()) {
+            output.result.continuation_source = runner.PageRecSource(output.result);
+            if (!output.result.continuation_source.original_hash.empty())
+                PublishContinuationSource(data, output.result, output.target_map);
+        }
+        auto scene = BuildSceneDocument(std::move(output.result));
+        scene.raw_lang = runner.RawLanguage();
+        QuestTargetSet targets{table.result.scene, data, std::move(output.target_map)};
+        if (!visit(std::move(scene), output.has_complete_official_translation, targets,
+                   part.entry.empty() ? entry : part.entry)) complete = false;
     }
-    *scene = BuildSceneDocument(std::move(output.result));
-    scene->raw_lang = runner.RawLanguage();
-    *labels = scenario.label_order;
-    *has_complete_target_official_translation = output.has_complete_official_translation;
-    target_set->scenario_data_ptr = scenario_data;
-    target_set->target_map = std::move(output.target_map);
-    return true;
+    labels = std::move(table.label_order);
+    return complete;
 }
 
 bool CatchScenario(
@@ -2379,34 +2369,30 @@ bool CatchScenario(
     const std::string& entry_label,
     het::scene_sync::SceneProductionLease production_lease,
     std::uint64_t captured_epoch,
-    const std::string& quest_label, void* data_manager) {
-    uintptr_t scenario_key = reinterpret_cast<uintptr_t>(scenario_data);
-
-    QuestTargetSet target_set;
-    target_set.scenario_data_ptr = scenario_data;
-
+    void* data_manager) {
     RuntimeScenario scenario;
-    if (!ParseScenarioLabels(scenario_data, entry_label, &scenario)) {
-        LOGE("[ScenarioCatcher] failed to parse labels entry=%s data=%p",
-             entry_label.c_str(),
-             scenario_data);
-        ForgetCaughtScenario(scenario_key, captured_epoch);
+    if (!PrepareScenario(scenario_data, entry_label, scenario)) return false;
+    const auto label = het::scene::BareLabel(entry_label);
+    const auto owner = scenario.owners.find(label);
+    if (owner == scenario.owners.end() && scenario.parts.size() != 1) {
+        if (label == scenario.result.scene) return true;
+        LOGW("[ScenarioCatcher] unknown entry in split table: %s", entry_label.c_str());
         return false;
     }
-
-    BuildLabelOrder(&scenario);
-    if (!BackfillSceneQuestLabel(scenario.result.scene, quest_label, captured_epoch)) {
-        ForgetCaughtScenario(scenario_key, captured_epoch);
+    const auto& part = scenario.parts[owner == scenario.owners.end() ? 0 : owner->second];
+    const auto& scene_name = part.scene;
+    const CaptureKey scenario_key{reinterpret_cast<uintptr_t>(scenario_data), scene_name};
+    if (!production_lease.allowed()) production_lease = EnterSceneProduction(scene_name);
+    if (!production_lease.allowed()) {
+        ReportSceneProductionRejected(scene_name, production_lease.reason());
         return false;
     }
-    LOGI("[ScenarioCatcher] scenario=%s entry=%s labels=%zu order=%zu",
-         scenario.result.scene.c_str(),
-         scenario.result.entry_label.c_str(),
-         scenario.labels.size(),
-         scenario.label_order.size());
+    if (!BackfillSceneQuestLabel(scene_name, part.entry, captured_epoch)) return false;
+    LOGI("[ScenarioCatcher] table=%s scene=%s entry=%s labels=%zu/%zu",
+         scenario.result.scene.c_str(), scene_name.c_str(), entry_label.c_str(),
+         part.labels.size(), scenario.label_order.size());
 
-    ScenarioParseOutput output = ParseScenarioToResult(scenario);
-    output.result.quest_label = quest_label;
+    ScenarioParseOutput output = ParseScenarioToResult(scenario, part);
     // Failed and skipped parses have no write-back targets.
     if (output.status == ScenarioParseStatus::skipped_official_translation) {
         LOGI("[ScenarioCatcher] scenario skipped because official translation is complete entry=%s",
@@ -2422,20 +2408,15 @@ bool CatchScenario(
 
     CompleteStage(output.result.stage,data_manager);
     PublishContinuationSource(scenario_data,output.result,output.target_map);
-    if (production_lease.allowed() && !BackfillCapturedStage(output.result, captured_epoch)) return false;
+    if (!BackfillCapturedStage(output.result, captured_epoch)) return false;
     if (output.has_complete_official_translation) {
-        if (!production_lease.allowed()) return false;
         if (GetSceneFileStatus(output.result.scene) != SceneFileStatus::not_found) return true;
         auto document = std::make_shared<const Scene>(BuildSceneDocument(std::move(output.result)));
         return SubmitContinuationSourceScene(std::move(document), std::move(production_lease), captured_epoch);
     }
-    target_set.target_map = std::move(output.target_map);
-    
-    std::string scene_name = scenario.result.scene;
-
-    if (!SubmitQuestTargetSet(scene_name, target_set)) {
-        return false;
-    }
+    QuestTargetSet target_set{scenario.result.scene, scenario_data, std::move(output.target_map)};
+    if (!SubmitQuestTargetSet(scene_name, target_set)) return false;
+    const auto status = GetSceneFileStatus(scene_name);
 
     {
         std::lock_guard<std::mutex> transition_lock(capture_transition_mutex);
@@ -2446,7 +2427,8 @@ bool CatchScenario(
                 != captured_epoch) {
             return true;
         }
-        if (!caught_scenarios.emplace(scenario_key, captured_epoch).second) {
+        if (status != SceneFileStatus::complete &&
+            !caught_scenarios.emplace(scenario_key, captured_epoch).second) {
             LOGW("[ScenarioCatcher] scenario already caught entry=%s data=%p",
                  entry_label.c_str(),
                  scenario_data);
@@ -2454,29 +2436,10 @@ bool CatchScenario(
         }
     }
 
-    {
-        std::lock_guard<std::mutex> transition_lock(capture_transition_mutex);
-        if (stop_reason.load(std::memory_order_acquire)
-                == StopReason::user_pause
-            || capture_pause_epoch.load(std::memory_order_acquire)
-                != captured_epoch) {
-            return true;
-        }
-    }
     StartSceneBuilder();
 
-    switch (GetSceneFileStatus(scene_name)) {
+    switch (status) {
         case SceneFileStatus::complete: {
-            if (!production_lease.allowed()) {
-                ReportSceneProductionRejected(
-                    scene_name,
-                    production_lease.reason());
-                LOGI(
-                    "[FindScenarioData] complete Scene write-back rejected scene=%s reason=%d",
-                    scene_name.c_str(),
-                    static_cast<int>(production_lease.reason()));
-                return false;
-            }
             if (!SubmitSceneToWriter(scene_name, g_runtime_config.target_lang)) {
                 LOGE("[FindScenarioData] failed to rewrite scene to quest entry=%s", entry_label.c_str());
                 return false;
@@ -2486,6 +2449,7 @@ bool CatchScenario(
         }
         case SceneFileStatus::pending:
             if (!SubmitExistingScene(scene_name, captured_epoch)) {
+                ForgetCaughtScenario(scenario_key, captured_epoch);
                 LOGE("[FindScenarioData] failed to post existing scene to api scene=%s", scene_name.c_str());
                 return false;
             }
