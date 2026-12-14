@@ -94,8 +94,20 @@ struct CharacterWeightConfig {
     int low_term_score = 3;
 };
 
+struct StoryLayoutConfig {
+    bool adjust_window_height;
+    bool auto_adjust_height;
+    bool allow_letter_spacing_reduction;
+    bool allow_line_spacing_reduction;
+    int min_font_size_percent;
+    int max_extra_lines;
+    int fixed_extra_lines;
+};
+
 struct RuntimeConfig {
     CharacterWeightConfig character_weight;
+    StoryLayoutConfig story_layout{};
+    bool show_story_text_button = true;
     int scene_worker_count = 4;
     std::string target_lang;
     std::string base_dir;

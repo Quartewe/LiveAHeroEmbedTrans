@@ -971,6 +971,7 @@ public final class ConfigStore {
             throw new IllegalArgumentException("UserSettings.InjectionMode must be lsp or root");
         }
         StartupSettings.isRubyTranslationEnabled(userSettings);
+        StartupSettings.normalizeStorySettings(userSettings);
         StoryContinuationSettings.read(config);
         userSettings.getBoolean("EnablePageRecDebug");
         if (userSettings.has("EnableParseOnlyDebug")
@@ -1490,7 +1491,12 @@ public final class ConfigStore {
         JSONObject contextHistory = userSettings == null
             ? null
             : userSettings.optJSONObject("ContextHistory");
+        JSONObject layout = userSettings == null ? null : userSettings.optJSONObject("StoryLayout");
         return translationApi != null
+            && userSettings.has("ShowStoryTextButton")
+            && layout != null && layout.has("AdjustWindowHeight") && layout.has("AutoAdjustHeight")
+            && layout.has("AllowLetterSpacingReduction") && layout.has("AllowLineSpacingReduction")
+            && layout.has("MinFontSizePercent") && layout.has("MaxExtraLines") && layout.has("FixedExtraLines")
             && userSettings.has("InjectionMode")
             && !"1.0".equals(config.optString("Version").trim())
             && !userSettings.has("EnablePageRecTasks")

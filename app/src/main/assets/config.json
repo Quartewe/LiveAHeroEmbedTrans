@@ -10,6 +10,16 @@
         "DebugOmitThinkingParameters": true,
         "OverwriteExistingJson": false,
         "SceneWorkerCount": 4,
+        "ShowStoryTextButton": true,
+        "StoryLayout": {
+            "AdjustWindowHeight": true,
+            "AutoAdjustHeight": true,
+            "AllowLetterSpacingReduction": true,
+            "AllowLineSpacingReduction": true,
+            "MinFontSizePercent": 80,
+            "MaxExtraLines": 2,
+            "FixedExtraLines": 1
+        },
         "StoryContinuation": {
             "Enabled": false,
             "AllowCharacter": false,

@@ -312,6 +312,14 @@ Java_com_quarty_housamoembedtrans_MainHook_nativeStart(
     jboolean enableRubyTranslation,
     jboolean enableParseOnlyDebug,
     jboolean overwriteExistingJson,
+    jboolean showStoryTextButton,
+    jboolean adjustWindowHeight,
+    jboolean autoAdjustHeight,
+    jboolean allowLetterSpacingReduction,
+    jboolean allowLineSpacingReduction,
+    jint minFontSizePercent,
+    jint maxExtraLines,
+    jint fixedExtraLines,
     jstring targetLanguage,
     jstring chardictJson,
     jstring gametermsJson,
@@ -353,6 +361,12 @@ Java_com_quarty_housamoembedtrans_MainHook_nativeStart(
         return;
     }
 
+    config.show_story_text_button = showStoryTextButton == JNI_TRUE;
+    config.story_layout = {
+        adjustWindowHeight == JNI_TRUE, autoAdjustHeight == JNI_TRUE,
+        allowLetterSpacingReduction == JNI_TRUE, allowLineSpacingReduction == JNI_TRUE,
+        minFontSizePercent, maxExtraLines, fixedExtraLines
+    };
     g_runtime_config = config;
 
     LOGI("Ruby translation enabled=%d (capture-time tag protection)",

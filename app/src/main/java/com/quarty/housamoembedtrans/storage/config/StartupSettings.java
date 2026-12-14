@@ -12,6 +12,32 @@ import org.json.JSONObject;
 public final class StartupSettings {
     private StartupSettings() {}
 
+    public static void normalizeStorySettings(JSONObject settings) throws Exception {
+        if (!settings.has("ShowStoryTextButton")) settings.put("ShowStoryTextButton", true);
+        requireBoolean(settings, "ShowStoryTextButton", "UserSettings");
+        if (!settings.has("StoryLayout")) settings.put("StoryLayout", new JSONObject());
+        JSONObject layout = settings.getJSONObject("StoryLayout");
+        for (String key : new String[]{"AdjustWindowHeight", "AutoAdjustHeight",
+                "AllowLetterSpacingReduction", "AllowLineSpacingReduction"}) {
+            if (!layout.has(key)) layout.put(key, true);
+            requireBoolean(layout, key, "UserSettings.StoryLayout");
+        }
+        storyInteger(layout, "MinFontSizePercent", 80, 60, 100);
+        storyInteger(layout, "MaxExtraLines", 2, 1, 3);
+        storyInteger(layout, "FixedExtraLines", 1, 1, 3);
+    }
+
+    private static void storyInteger(JSONObject layout, String key, int fallback, int min, int max)
+            throws Exception {
+        if (!layout.has(key)) layout.put(key, fallback);
+        Object raw = layout.get(key);
+        if (!(raw instanceof Integer || raw instanceof Long)
+                || ((Number) raw).longValue() < min || ((Number) raw).longValue() > max) {
+            throw new IllegalArgumentException("UserSettings.StoryLayout." + key
+                + " must be an integer in " + min + ".." + max);
+        }
+    }
+
     public static boolean isRubyTranslationEnabled(JSONObject userSettings) throws Exception {
         if (userSettings.has("EnableRubyTranslation")
             && !(userSettings.get("EnableRubyTranslation") instanceof Boolean)) {

@@ -1320,6 +1320,8 @@ public class MainHook {
         boolean enablePageRecDebug;
         boolean enablePageRecTasks;
         boolean enableRubyTranslation;
+        boolean showStoryTextButton;
+        JSONObject storyLayout;
         boolean continuationEnabled;
         boolean enableParseOnlyDebug;
         boolean overwriteExistingJson;
@@ -1510,6 +1512,8 @@ public class MainHook {
         config.sceneWorkerCount = config.sceneSyncSnapshot.getSceneWorkerCount();
         config.enablePageRecDebug = Init_EnablePageRecDebug(userConfig);
         config.enableRubyTranslation = StartupSettings.isRubyTranslationEnabled(userSettings);
+        config.showStoryTextButton = userSettings.getBoolean("ShowStoryTextButton");
+        config.storyLayout = userSettings.getJSONObject("StoryLayout");
         config.continuationEnabled = StoryContinuationSettings.read(userConfig).enabled;
         config.enableParseOnlyDebug = Init_EnableParseOnlyDebug(userConfig);
         config.enablePageRecTasks = config.enablePageRecDebug && !config.enableParseOnlyDebug;
@@ -1576,6 +1580,7 @@ public class MainHook {
         Init_OverwriteExistingJson(json);
         Init_TargetLanguage(json);
         StartupSettings.normalizeSceneSyncSettings(json.getJSONObject("UserSettings"));
+        StartupSettings.normalizeStorySettings(json.getJSONObject("UserSettings"));
     }
 
     /** Deterministically binds a request ID to the exact request bytes. */
@@ -2468,6 +2473,14 @@ public class MainHook {
                 startup.enableRubyTranslation,
                 startup.enableParseOnlyDebug,
                 startup.overwriteExistingJson,
+                startup.showStoryTextButton,
+                startup.storyLayout.getBoolean("AdjustWindowHeight"),
+                startup.storyLayout.getBoolean("AutoAdjustHeight"),
+                startup.storyLayout.getBoolean("AllowLetterSpacingReduction"),
+                startup.storyLayout.getBoolean("AllowLineSpacingReduction"),
+                startup.storyLayout.getInt("MinFontSizePercent"),
+                startup.storyLayout.getInt("MaxExtraLines"),
+                startup.storyLayout.getInt("FixedExtraLines"),
                 startup.targetLanguage,
                 chardictJson,
                 gametermsJson,
@@ -2609,6 +2622,14 @@ public class MainHook {
         boolean enableRubyTranslation,
         boolean enableParseOnlyDebug,
         boolean overwriteExistingJson,
+        boolean showStoryTextButton,
+        boolean adjustWindowHeight,
+        boolean autoAdjustHeight,
+        boolean allowLetterSpacingReduction,
+        boolean allowLineSpacingReduction,
+        int minFontSizePercent,
+        int maxExtraLines,
+        int fixedExtraLines,
         String targetLanguage,
         String chardictJson,
         String gametermsJson,
