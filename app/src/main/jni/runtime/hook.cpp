@@ -6,6 +6,7 @@
 #include "runtime/continuation_source.hpp"
 #include "runtime/lah_page_rec.hpp"
 #include "runtime/lah_font.hpp"
+#include "runtime/story_layout.hpp"
 #include "runtime/utage_runtime.hpp"
 
 #include <atomic>
@@ -29,6 +30,7 @@ void* FindScenarioDataForPosition(void* manager, void* label, const void* method
 }
 static void* (*PageRecStringNew)(const char*) = nullptr;
 static PageTextChangeFn RawPageTextChange = nullptr;
+static RawFuncPtr RawMessageTextChanged = nullptr;
 static SelectionInitFn RawSelectionInit = nullptr;
 static SelectionClearAllFn RawSelectionClearAll = nullptr;
 
@@ -122,9 +124,18 @@ static void ObservePageTextChange(void* self, void* adv_page, void* method) {
         // 调用原函数
         RawPageTextChange(self, adv_page, method);  
     }
-    ApplyLahMessageFont(self);
     SubmitPageTextChangeFn(adv_page);
     return;
+}
+
+// PageTextChange (including RemakeText) and ReadPageData both dispatch here.
+// Utage has already set the full text and the independent typewriter length.
+static void ObserveMessageTextChanged(void* ui, void* window, void* method) {
+    if (!het::runtime::BusinessEnabled()) return RawMessageTextChanged(ui, window, method);
+    RawMessageTextChanged(ui, window, method);
+    if (!g_runtime_config.enable_page_rec_debug || g_runtime_config.enable_page_rec_tasks)
+        ApplyLahMessageFont(ui);
+    het::story_layout::AfterTextChanged(ui);
 }
 
 static void ObserveSelectionClearAll(void* self, void* method) {
@@ -163,6 +174,7 @@ bool InstallCoreHooks(het::runtime::HookBatch& batch, std::string& error) {
                    reinterpret_cast<void**>(&original), error)) return false
     ADD(find_scenario_data, HookFindScenarioData, RawFindScenarioData);
     PositionFindScenarioData.store(RawFindScenarioData, std::memory_order_release);
+    ADD(message_text_changed, ObserveMessageTextChanged, RawMessageTextChanged);
     if (!config.enable_page_rec_debug || config.enable_page_rec_tasks) {
         ADD(page_text_change, ObservePageTextChange, RawPageTextChange);
         ADD(ugui_selection_clear_all, ObserveSelectionClearAll, RawSelectionClearAll);

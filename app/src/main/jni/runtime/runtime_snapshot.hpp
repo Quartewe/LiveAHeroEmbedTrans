@@ -105,6 +105,7 @@ struct MethodAddresses {
     uintptr_t init_text = 0;
     uintptr_t chapter_add_scenario = 0;
     uintptr_t page_text_change = 0;
+    uintptr_t message_text_changed = 0;
     uintptr_t show_selection = 0;
     uintptr_t remake_text = 0;
     uintptr_t ugui_selection_init = 0;
@@ -144,8 +145,20 @@ struct Layout {
 };
 
 
+// MethodInfo handles for boxed runtime_invoke calls, never native entry points.
+struct StoryLayoutMethods {
+    void* rect_transform = nullptr;
+    const void *rect, *pivot, *anchor_min, *anchor_max, *position, *size;
+    const void *set_anchor_min, *set_anchor_max, *set_position, *set_size;
+    const void *font_size, *set_font_size, *line_spacing, *set_line_spacing;
+    const void *text, *generator, *line_height, *dirty, *refresh;
+    const void *letter_spacing, *set_letter_spacing, *lines, *is_over, *width, *total_height;
+    const void *info, *additional, *ruby_list;
+};
+
 struct RuntimeSnapshot {
     MethodAddresses methods;
+    StoryLayoutMethods story{};
     Layout layout;
     ChoiceBackAddresses choice_back;
     int32_t (*string_length)(void*) = nullptr;

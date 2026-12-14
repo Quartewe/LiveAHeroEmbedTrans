@@ -148,8 +148,8 @@ struct Builder {
         if (found) api.class_has_references(found);
         return found;
     }
-    const void* Method(void* cls, const char* name, std::initializer_list<const char*> parameters,
-                       uintptr_t& address, const char* return_type, bool is_static = false) {
+    const void* Signature(void* cls, const char* name, std::initializer_list<const char*> parameters,
+                          const char* return_type, bool is_static = false) {
         if (!cls) return nullptr;
         const void* found = nullptr; void* iter = nullptr;
         while (const void* m = api.class_get_methods(cls, &iter)) {
@@ -173,6 +173,13 @@ struct Builder {
             || api.TypeName(api.method_get_return_type(found)) != return_type) {
             Fail("method receiver/return signature changed: " + label); return nullptr;
         }
+        return found;
+    }
+    const void* Method(void* cls, const char* name, std::initializer_list<const char*> parameters,
+                       uintptr_t& address, const char* return_type, bool is_static = false) {
+        const void* found = Signature(cls, name, parameters, return_type, is_static);
+        if (!found) return nullptr;
+        const std::string label = std::string(api.class_get_name(cls)) + "." + name;
         if (std::strcmp(return_type, "System.Void") != 0 && std::strcmp(return_type, "System.Boolean") != 0) {
             void* returned = api.class_from_type(api.method_get_return_type(found));
             if (!returned || api.class_is_valuetype(returned)) {
@@ -377,12 +384,74 @@ struct Builder {
              l.size, alignment, l.label_name, l.chapter_name, l.book_name, l.sheet_name, translated);
         return true;
     }
+    bool FloatStruct(const char* name, std::initializer_list<const char*> fields) {
+        void* cls = Class("UnityEngine", name);
+        uint32_t alignment = 0;
+        if (!cls || !api.class_is_valuetype(cls)
+            || api.class_value_size(cls, &alignment) != static_cast<int>(fields.size() * sizeof(float))
+            || alignment != alignof(float)) return Fail(std::string("unexpected Unity value type: ") + name);
+        size_t offset = object_size;
+        for (const char* field : fields) {
+            void* f = Field(cls, field);
+            if (!f || api.TypeName(api.field_get_type(f)) != "System.Single"
+                || api.field_get_offset(f) != offset || (api.field_get_flags(f) & 0x10))
+                return Fail(std::string("unexpected Unity value field: ") + name + "." + field);
+            offset += sizeof(float);
+        }
+        return true;
+    }
+    bool StoryLayout() {
+        if (!FloatStruct("Vector2", {"x", "y"})
+            || !FloatStruct("Rect", {"m_XMin", "m_YMin", "m_Width", "m_Height"})
+            || !FloatStruct("Color", {"r", "g", "b", "a"})) return false;
+        auto& s = result.story;
+        void* rect = s.rect_transform = Class("UnityEngine", "RectTransform");
+        void* text = Class("UnityEngine.UI", "Text");
+        void* novel = Class("Utage", "UguiNovelText");
+        void* generator = Class("Utage", "UguiNovelTextGenerator");
+        void* line = Class("Utage", "UguiNovelTextLine");
+        // Only runtime_invoke consumes these signatures. It boxes value results and
+        // dispatches shared managed methods without a raw function-pointer cast.
+#define STORY(slot, cls, name, ret, ...) if (!(s.slot = Signature(cls, name, {__VA_ARGS__}, ret))) return false
+        STORY(rect, rect, "get_rect", "UnityEngine.Rect");
+        STORY(pivot, rect, "get_pivot", "UnityEngine.Vector2");
+        STORY(anchor_min, rect, "get_anchorMin", "UnityEngine.Vector2");
+        STORY(anchor_max, rect, "get_anchorMax", "UnityEngine.Vector2");
+        STORY(position, rect, "get_anchoredPosition", "UnityEngine.Vector2");
+        STORY(size, rect, "get_sizeDelta", "UnityEngine.Vector2");
+        STORY(set_anchor_min, rect, "set_anchorMin", "System.Void", "UnityEngine.Vector2");
+        STORY(set_anchor_max, rect, "set_anchorMax", "System.Void", "UnityEngine.Vector2");
+        STORY(set_position, rect, "set_anchoredPosition", "System.Void", "UnityEngine.Vector2");
+        STORY(set_size, rect, "set_sizeDelta", "System.Void", "UnityEngine.Vector2");
+        STORY(font_size, text, "get_fontSize", "System.Int32");
+        STORY(set_font_size, text, "set_fontSize", "System.Void", "System.Int32");
+        STORY(line_spacing, text, "get_lineSpacing", "System.Single");
+        STORY(set_line_spacing, text, "set_lineSpacing", "System.Void", "System.Single");
+        STORY(text, Class("Utage", "AdvUguiMessageWindow"), "get_Text", "Utage.UguiNovelText");
+        STORY(generator, novel, "get_TextGenerator", "Utage.UguiNovelTextGenerator");
+        STORY(line_height, novel, "GetTotalLineHeight", "System.Int32", "System.Int32");
+        STORY(dirty, novel, "SetVerticesDirty", "System.Void");
+        STORY(refresh, generator, "RefreshAll", "System.Void");
+        STORY(letter_spacing, generator, "get_LetterSpaceSize", "System.Single");
+        STORY(set_letter_spacing, generator, "set_LetterSpaceSize", "System.Void", "System.Single");
+        STORY(lines, generator, "get_LineDataList", "System.Collections.Generic.List<Utage.UguiNovelTextLine>");
+        STORY(is_over, line, "get_IsOver", "System.Boolean");
+        STORY(width, line, "get_Width", "System.Single");
+        STORY(total_height, line, "get_TotalHeight", "System.Single");
+        STORY(info, generator, "get_Info", "Utage.UguiNovelTextGeneratorInfo");
+        STORY(additional, Class("Utage", "UguiNovelTextGeneratorInfo"), "get_Additional", "Utage.UguiNovelTextGeneratorAdditional");
+        STORY(ruby_list, Class("Utage", "UguiNovelTextGeneratorAdditional"), "get_RubyList",
+              "System.Collections.Generic.List<Utage.UguiNovelTextGeneratorAdditionalRuby>");
+#undef STORY
+        return true;
+    }
     bool Build() {
         if (!api.Load(image, error)) return false;
         void* object = Class("System", "Object"); if (!object) return false;
         const int size = api.class_instance_size(object);
         if (size <= 0) return Fail("System.Object instance size unavailable");
         object_size = static_cast<size_t>(size);
+        if (!StoryLayout()) return false;
         result.string_length = api.string_length; result.string_chars = api.string_chars;
         result.array_length = api.array_length;
         uintptr_t execute = 0;
@@ -401,6 +470,7 @@ struct Builder {
             || api.class_from_type(api.method_get_param(add, 1)) != Class("Lifewonders.LAH.Adv", "AdvLabelInfo"))
             return Fail("LAH AdvChapterData.AddScenario instance signature changed");
         M("Utage", "AdvMessageWindow", "PageTextChange", m.page_text_change, "System.Void", "Utage.AdvPage");
+        M("Utage", "AdvUguiMessageWindow", "OnTextChanged", m.message_text_changed, "System.Void", "Utage.AdvMessageWindow");
         M("Utage", "AdvSelectionManager", "Show", m.show_selection, "System.Void");
         t.show = m.show_selection;
         M("Utage", "AdvPage", "RemakeText", m.remake_text, "System.Void");

@@ -1,7 +1,9 @@
 #pragma once
 
 namespace het::story_controls {
-// Both calls run on the Unity thread. The controls and preference belong to one story session.
-void Update(void* engine, bool restoring);
+// The native controls live under a window's RootChildren and share one text mode.
+void Bind(int index, void* root);
+void Release(int index);
+void Update(bool restoring);
 void EndSession();
 }

@@ -2,6 +2,7 @@
 #include "runtime/utage_runtime.hpp"
 #include "runtime/continuation_player.hpp"
 #include "runtime/story_controls.hpp"
+#include "runtime/story_layout.hpp"
 #include "housamo.hpp"
 #include "shadowhook.h"
 #include "bridge/jni_bridge.hpp"
@@ -297,6 +298,7 @@ bool CancelLoad() {
 void NewSession(void* value, bool start) {
     bool cancelled = CancelLoad();
     het::story_controls::EndSession();
+    het::story_layout::NewSession(start ? value : nullptr);
     continuation::EndSession();
     {
         std::lock_guard<std::mutex> lock(mailboxMutex);
@@ -345,6 +347,7 @@ void BeginPage(void* self, void* data, const void* method) {
         candidateVisit = 0;
         candidate.reset();
         currentPage = Root(data);
+        het::story_layout::InvalidateText();
         continuation::BeginPage(engine.Get(),data);
         waiting = choiceRecorded = selectedOnPage = false;
         if (executing && loadLease) {
@@ -548,7 +551,10 @@ void PumpChoiceBack() {
     if (!het::runtime::BusinessEnabled()) return;
     static bool first = true;
     if (first) { first = false; PublishPosition(); }
-    if (active) het::story_controls::Update(engine.Get(), loadLease != nullptr);
+    if (active) {
+        het::story_controls::Update(loadLease != nullptr);
+        het::story_layout::RefreshPendingFonts();
+    }
     if (loadLease) {
         if (executing && loadEnded && targetWaiting && target && loadLease->IsPage(CurrentData())
             && IsWaiting(api.Get(engine.Get(), "get_SelectionManager"))) {

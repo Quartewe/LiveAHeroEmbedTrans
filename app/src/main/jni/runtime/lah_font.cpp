@@ -1,4 +1,5 @@
 #include "runtime/lah_font.hpp"
+#include "runtime/story_layout.hpp"
 #include "runtime/utage_runtime.hpp"
 #include <chrono>
 
@@ -37,6 +38,7 @@ void HookSetFont(void* text, void* font, const void* method) {
         break;
     }
     rawSetFont(text, font, method);
+    het::story_layout::FontApplied(text, font);
 }
 
 bool RegisterText(void* text) {
@@ -103,13 +105,12 @@ bool InstallLahFontHook(het::runtime::HookBatch& batch, std::string& error) {
                      reinterpret_cast<void*>(HookSetFont), reinterpret_cast<void**>(&rawSetFont), error);
 }
 
-void ApplyLahMessageFont(void* window) {
-    if (!het::runtime::BusinessEnabled() || !window) return;
-    void* ui = api.Get(window, "get_MessageWindow");
+void ApplyLahMessageFont(void* ui) {
+    if (!het::runtime::BusinessEnabled() || !ui) return;
     void* text = api.Get(ui, "get_Text");
     if (!text) {
         static bool reported = false;
-        if (!reported) LOGW("[LahFont] story text component unavailable: window=%p ui=%p", window, ui);
+        if (!reported) LOGW("[LahFont] story text component unavailable: ui=%p", ui);
         reported = true;
         return;
     }
