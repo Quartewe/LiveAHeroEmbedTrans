@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="service_start_failed">Could not start the HET service. Open HET again to reconnect.</string>
+    <string name="service_start_failed">Could not start the translation service. Reopen Live A Hero Embed Trans to reconnect.</string>
     <string name="notification_api_retry_title">Retrying request</string>
     <string name="notification_api_retry_text">%1$s: %2$s · retry %3$d/%4$d</string>
     <string name="notification_api_main_phase">Translation</string>
@@ -15,9 +15,9 @@
     <string name="app_name">Live A Hero Embed Trans</string>
     <string name="xposed_description">AI translation prefetch for Live A Hero</string>
 
-    <string name="notification_channel_name">HET status</string>
+    <string name="notification_channel_name">Translation service status</string>
     <string name="notification_channel_description">Translation and scene sync progress and controls</string>
-    <string name="notification_job_errors_channel_name">HET job errors</string>
+    <string name="notification_job_errors_channel_name">Translation job errors</string>
     <string name="notification_job_errors_channel_description">Alerts for failed jobs, Scene conflicts and archived API results</string>
     <string name="notification_scene_conflicts_title">Scene conflicts need attention</string>
     <string name="notification_scene_conflicts_text">%1$d conflicts. Tap to choose a version.</string>
@@ -34,7 +34,7 @@
     <string name="notification_scene_rejected_sync_active">Sync in progress. Open scene sync to retry.</string>
     <string name="notification_scene_rejected_conflict">Sync incomplete. Resolve the scene conflict.</string>
     <string name="notification_scene_rejected_not_synced">Not synced. Open scene sync.</string>
-    <string name="notification_translation_title">HET status</string>
+    <string name="notification_translation_title">Translation service status</string>
     <string name="notification_translating_scene">Translating: %1$s</string>
     <string name="notification_elapsed_time">Elapsed time</string>
     <string name="notification_waiting">Waiting for a scene</string>
@@ -42,7 +42,7 @@
     <string name="notification_translation_succeeded">Translation completed: %1$s</string>
     <string name="notification_translation_failed">Translation failed: %1$s</string>
     <string name="notification_translation_needs_user_action">Action required</string>
-    <string name="notification_startup_failed_title">HET startup failed</string>
+    <string name="notification_startup_failed_title">Translation module startup failed</string>
     <string name="notification_startup_failed">Service startup failed. Open the task queue.</string>
     <string name="notification_startup_failed_subtitle">Startup failed</string>
     <string name="notification_finished_duration">Duration %1$s</string>
@@ -115,7 +115,7 @@
     <string name="queue_settings">Persistent queue</string>
     <string name="expand_queue_section">Expand persistent queue settings</string>
     <string name="auto_recover_previous_jobs">Automatically recover previous jobs</string>
-    <string name="auto_recover_previous_jobs_hint">When HET starts, resend unfinished jobs without asking. Leave this off to choose and order them from the notification.</string>
+    <string name="auto_recover_previous_jobs_hint">When the app starts, resend unfinished jobs without asking. Leave this off to choose and order them from the notification.</string>
     <string name="recovery_sort_order">Automatic recovery order</string>
     <string name="recovery_sort_order_hint">Used only for automatic recovery. A job that has never started falls back to its creation time.</string>
     <string name="open_translation_job_management">Manage retained translation jobs</string>
@@ -381,7 +381,7 @@
     <string name="enable_page_rec_debug_hint">Diagnostic option only. Leave it off during normal use.</string>
     <string name="manage_scene_files">Manage scene files</string>
     <string name="scene_files_title">Scene files</string>
-    <string name="scene_files_intro">HET stores schema-validated scene copies in its private files/scenes directory. Scene sync reconciles both copies when the game connects. Manual refresh reloads local files first.</string>
+    <string name="scene_files_intro">The app stores schema-validated scene copies in its private files/scenes directory. Scene sync reconciles both copies when the game connects. Manual refresh reloads local files first.</string>
     <string name="scene_files_sync_status_title">Scene sync status</string>
     <string name="scene_files_runtime_loading">Loading scene sync status…</string>
     <string name="scene_files_runtime_status">%1$s · %2$s\n%3$s · %4$d active API job(s)</string>
@@ -405,13 +405,13 @@
     <string name="scene_files_last_summary_title">Latest Scene result</string>
     <string name="scene_files_last_summary_empty">No Scene result is available yet.</string>
     <string name="scene_files_sync_summary_item">%1$s · %2$s · %3$s</string>
-    <string name="scene_files_direction_game_to_het">Game → HET</string>
-    <string name="scene_files_direction_het_to_game">HET → Game</string>
-    <string name="scene_files_direction_bidirectional">Game ↔ HET</string>
-    <string name="scene_files_direction_local">HET local</string>
+    <string name="scene_files_direction_game_to_het">Game → App</string>
+    <string name="scene_files_direction_het_to_game">App → Game</string>
+    <string name="scene_files_direction_bidirectional">Game ↔ App</string>
+    <string name="scene_files_direction_local">App only</string>
     <string name="scene_files_direction_unknown">Direction unknown</string>
     <string name="scene_files_status_processed">Processed</string>
-    <string name="scene_files_status_deleted">Deleted from HET and the game</string>
+    <string name="scene_files_status_deleted">Deleted from the app and the game</string>
     <string name="scene_files_status_needs_attention">Needs attention</string>
     <string name="scene_files_status_not_processed">Not processed</string>
     <string name="scene_files_loading">Loading local scenes…</string>
@@ -429,7 +429,7 @@
     <string name="delete_scene_language_message">Delete “%1$s” from %2$s? Source text and other languages will not be changed.</string>
     <string name="scene_language_deleted">Deleted “%1$s” from %2$s.</string>
     <string name="delete_scene_file">Delete scene file</string>
-    <string name="delete_scene_file_hint">Deletes the HET copy now, then waits for the next Scene Sync to delete the game-side copy. Revisiting the scene can create it again.</string>
+    <string name="delete_scene_file_hint">Deletes the app copy now, then waits for the next Scene Sync to delete the game-side copy. Revisiting the scene can create it again.</string>
     <string name="delete_scene_file_title">Delete scene file?</string>
     <string name="delete_scene_file_message">Delete %1$s locally? The next Scene Sync will delete its game-side copy.</string>
     <string name="scene_file_deleted">Local deletion completed for %1$s. Waiting for the next Scene Sync to delete the game-side copy.</string>
@@ -444,7 +444,7 @@
     <string name="scene_export_result">Exported %1$d; failed %2$d.</string>
     <string name="scene_export_folder">Destination folder</string>
     <string name="scene_conflicts_title">Scene conflicts</string>
-    <string name="scene_conflicts_intro">Expand to compare complete game and HET versions without changing them. Choosing a side applies its entire scene file.</string>
+    <string name="scene_conflicts_intro">Expand to compare complete game and app copies without changing them. Choosing a side applies its entire scene file.</string>
     <string name="scene_conflicts_loading">Loading complete Scene conflicts…</string>
     <string name="scene_conflicts_count">%1$d complete scene conflicts await a choice</string>
     <string name="scene_conflicts_empty">No complete Scene conflicts need attention.</string>
@@ -461,13 +461,13 @@
     <string name="scene_sync_phase_manual_apply">Applying a conflict choice</string>
     <string name="scene_conflict_changes">Structure changes: %1$d · original changes: %2$d · translation changes: %3$d</string>
     <string name="scene_conflict_game_side">Game candidate</string>
-    <string name="scene_conflict_het_side">HET candidate</string>
+    <string name="scene_conflict_het_side">App copy</string>
     <string name="scene_conflict_side_details">%1$s\nSource language: %2$s\nTarget language: %3$s\nSaved languages: %4$s\nTranslated: %5$s\nSummary: %6$s\nProvider: %7$s\nModel: %8$s</string>
     <string name="scene_conflict_unreadable">This conflict cannot be displayed safely. Refresh the page and try again.</string>
     <string name="scene_conflict_expand">Expand text comparison</string>
     <string name="scene_conflict_collapse">Collapse text comparison</string>
     <string name="scene_conflict_choose_game">Use game version</string>
-    <string name="scene_conflict_choose_het">Use HET version</string>
+    <string name="scene_conflict_choose_het">Use app copy</string>
     <string name="scene_conflict_none">(none)</string>
     <string name="scene_conflict_empty_value">(empty)</string>
     <string name="scene_conflict_yes">yes</string>
@@ -477,7 +477,7 @@
     <string name="scene_conflict_missing_text_side">%1$s: no text item at this order</string>
     <string name="scene_conflict_no_text_items">Neither candidate contains a text item.</string>
     <string name="scene_conflict_action_succeeded">The selected complete Scene was applied.</string>
-    <string name="scene_conflict_action_pending_offline">The HET version is saved and will be applied when the game reconnects. The conflict remains blocking until then.</string>
+    <string name="scene_conflict_action_pending_offline">The app copy is saved and will be applied when the game reconnects. The conflict remains blocking until then.</string>
     <string name="scene_conflict_action_queued_behind_gate">Scene mutation queued behind the sync gate; the conflict remains until replay commits it.</string>
     <string name="scene_conflict_action_busy">Another Scene operation is active. Try again when it finishes.</string>
     <string name="scene_conflict_action_unavailable">The Scene service is not available. Reopen this page and try again.</string>
@@ -726,17 +726,17 @@
     <string name="task_status_summary_failed">Summary failed</string>
     <string name="task_status_acknowledged">Game sync complete</string>
     <string name="task_status_delivery_pending">Waiting for game sync</string>
-    <string name="task_status_local_save_pending">Waiting to save in HET</string>
-    <string name="task_status_local_only">Saved in HET</string>
-    <string name="task_reason_local_only">Translation saved to HET. Game delivery is not required for this task; this is not a game save acknowledgement.</string>
-    <string name="task_reason_local_save_pending">Translation retained but not yet saved to the HET scene. Saving will retry without translating again. Resolve any missing data or conflict first.</string>
+    <string name="task_status_local_save_pending">Waiting to save in the app</string>
+    <string name="task_status_local_only">Saved in the app</string>
+    <string name="task_reason_local_only">Translation saved to the app. Game delivery is not required for this task; this is not a game save acknowledgement.</string>
+    <string name="task_reason_local_save_pending">Translation retained but not yet saved to the app’s scene file. Saving will retry without translating again. Resolve any missing data or conflict first.</string>
     <string name="task_status_scene_damaged">Scene unavailable</string>
     <string name="task_status_failed">Failed</string>
     <string name="task_status_management_pending">Waiting for management</string>
     <string name="task_reason_queued">Waiting for recovery order.</string>
     <string name="task_reason_running">The translation service is processing this task.</string>
-    <string name="task_reason_delivery">The translation is saved in the HET Scene. Delivery resumes when the game connects and synchronization is allowed.</string>
-    <string name="task_reason_completed">Translation saved in HET and confirmed saved by the game. The current scene may not have refreshed yet.</string>
+    <string name="task_reason_delivery">The translation is saved in the app’s scene file. Delivery resumes when the game connects and synchronization is allowed.</string>
+    <string name="task_reason_completed">Translation saved in the app and confirmed saved by the game. The current scene may not have refreshed yet.</string>
     <string name="task_reason_summary_recovery">Waiting for a recovery decision.</string>
     <string name="task_action_ordered">Order %1$d</string>
     <string name="task_action_add_order">Add to order</string>
@@ -806,9 +806,9 @@
     <string name="task_rerun_service_required">Translation service is not ready. Wait for startup to finish and retry.</string>
     <string name="task_status_game_save_fallback">Waiting to save in game</string>
     <string name="task_status_scene_missing_both">Scene missing on both sides</string>
-    <string name="task_reason_game_save_fallback">HET has no source Scene. The retained result will be written to the game Scene when connected; no new translation request is needed.</string>
-    <string name="task_reason_game_saved_fallback">HET had no source Scene. The game confirmed saving the translation; the result remains retained in this task.</string>
-    <string name="task_reason_scene_missing_both">Neither HET nor the game has the source Scene. The translation result is retained, but cannot be saved. Restore the source Scene before retrying delivery; do not translate again.</string>
+    <string name="task_reason_game_save_fallback">The app has no source Scene. The retained result will be written to the game Scene when connected; no new translation request is needed.</string>
+    <string name="task_reason_game_saved_fallback">The app had no source Scene. The game confirmed saving the translation; the result remains retained in this task.</string>
+    <string name="task_reason_scene_missing_both">Neither the app nor the game has the source Scene. The translation result is retained, but cannot be saved. Restore the source Scene before retrying delivery; do not translate again.</string>
     <string name="task_reason_api_queued">Waiting for API scheduling or a free request slot.</string>
     <string name="chardict_conflicts_title">Character dictionary conflicts</string>
     <string name="chardict_conflicts_intro">Non-conflicting changes are merged automatically. Expand a character to compare versions. Your choice affects only conflicting fields; other merged changes stay. Conflicts use your values until resolved.</string>

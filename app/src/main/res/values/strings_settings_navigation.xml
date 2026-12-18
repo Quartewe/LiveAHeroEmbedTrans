@@ -212,7 +212,7 @@
     <string name="settings_prompt_no_changes">No unsaved changes.</string>
     <string name="settings_prompt_reset_message_done">%1$s restored to defaults and saved.</string>
     <string name="settings_field_auto_sync_new_translation">Sync scenes for new translation tasks</string>
-    <string name="settings_field_hint_auto_sync_new_translation">Automatically sync scenes after accepting a new translation task. When disabled, a result may wait for manual sync or game reconnection before it can be saved to HET. Existing results are retained.</string>
+    <string name="settings_field_hint_auto_sync_new_translation">Automatically sync scenes after accepting a new translation task. When disabled, a result may wait for manual sync or game reconnection before it can be saved to the app. Existing results are retained.</string>
     <string name="settings_summary_model_empty">Model not set</string>
     <string name="settings_summary_repair">Result repairs: %1$d · Streaming: %2$s · PageRec: %3$s</string>
     <string name="settings_summary_on">On</string>

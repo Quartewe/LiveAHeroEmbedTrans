@@ -2385,7 +2385,7 @@ public final class TranslationService extends Service {
         ConflictStore conflicts = conflictStore;
         if (conflicts == null) conflicts = new ConflictStore(this);
         if (conflicts.hasFormalConflict(node.getString("scene"))) {
-            throw new IOException("当前 Scene 存在同步冲突，请在 HET 解决后重试");
+            throw new IOException("当前剧情存在同步冲突，请在翻译模块中解决后重试");
         }
     }
 

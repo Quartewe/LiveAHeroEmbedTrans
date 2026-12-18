@@ -204,7 +204,7 @@ public final class SettingsActivity extends AppCompatActivity {
             .setType("application/zip")
             .putExtra(
                 Intent.EXTRA_TITLE,
-                "het_" + new SimpleDateFormat("yy_MM_dd_HH_mm_ss", Locale.ROOT)
+                "lah_" + new SimpleDateFormat("yy_MM_dd_HH_mm_ss", Locale.ROOT)
                     .format(new Date()) + ".zip"
             )
             .addCategory(Intent.CATEGORY_OPENABLE)

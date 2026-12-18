@@ -6,7 +6,7 @@
     <string name="management_import_preview_eyebrow">导入预览</string>
     <string name="management_import_pending_eyebrow">导入恢复</string>
     <string name="management_import_source_title">选择导入文件</string>
-    <string name="management_import_source_description">选择一个或多个 HET JSON 文件，逐个核对后继续。</string>
+    <string name="management_import_source_description">选择模块导出的一个或多个 JSON 文件，逐个核对后继续。</string>
     <string name="management_import_preflight_description">核对冲突和正在处理的翻译任务，再选择导入方式。</string>
     <string name="management_import_preview_description">逐个核对源文件的计划操作，确认后导入。</string>
     <string name="management_import_pending_title">导入提交待处理</string>

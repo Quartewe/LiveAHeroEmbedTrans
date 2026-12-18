@@ -6,7 +6,7 @@
     <string name="management_import_preview_eyebrow">Import preview</string>
     <string name="management_import_pending_eyebrow">Import recovery</string>
     <string name="management_import_source_title">Choose import files</string>
-    <string name="management_import_source_description">Choose one or more HET JSON files and review each before continuing.</string>
+    <string name="management_import_source_description">Choose one or more JSON files exported by the app and review each before continuing.</string>
     <string name="management_import_preflight_description">Review conflicts and active translation tasks, then choose how to import.</string>
     <string name="management_import_preview_description">Review the planned changes for each file, then confirm the import.</string>
     <string name="management_import_pending_title">Import submission pending</string>

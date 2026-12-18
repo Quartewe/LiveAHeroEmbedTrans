@@ -65,7 +65,7 @@
 
     <string-array name="scene_conflict_resolution_labels">
         <item>Game priority</item>
-        <item>HET priority</item>
+        <item>App priority</item>
         <item>Manual per scene</item>
     </string-array>
 

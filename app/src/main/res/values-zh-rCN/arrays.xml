@@ -41,7 +41,7 @@
 
     <string-array name="scene_conflict_resolution_labels">
         <item>游戏优先</item>
-        <item>HET 优先</item>
+        <item>模块优先</item>
         <item>每个场景手动选择</item>
     </string-array>
 

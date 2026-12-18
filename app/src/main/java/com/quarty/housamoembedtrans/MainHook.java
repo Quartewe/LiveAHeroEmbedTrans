@@ -1419,7 +1419,7 @@ public class MainHook {
         try (ContentProviderClient provider = context.getContentResolver()
                 .acquireUnstableContentProviderClient(uri)) {
             if (provider == null) {
-                throw new IOException("HET user-file Provider is unavailable");
+                throw new IOException("Module user-file Provider is unavailable");
             }
             ParcelFileDescriptor descriptor;
             try {
@@ -1430,7 +1430,7 @@ public class MainHook {
                 return readModuleAsset(name);
             }
             if (descriptor == null) {
-                throw new IOException("HET returned no descriptor for " + name);
+                throw new IOException("Module returned no descriptor for " + name);
             }
             try (InputStream input = new ParcelFileDescriptor.AutoCloseInputStream(descriptor)) {
                 Log.game("[HousamoTrans] Using user override: " + name);
@@ -2361,7 +2361,7 @@ public class MainHook {
         if (sWaitingToastShown) return;
         sWaitingToastShown = true;
         Log.game("[HousamoTrans] Waiting for HET online signal; no automatic retry");
-        Toast.makeText(sTargetContext, "HET 未连接，请打开 HET 后返回游戏。",
+        Toast.makeText(sTargetContext, "翻译服务未连接，请打开 Live A Hero Embed Trans 后返回游戏。",
             Toast.LENGTH_LONG).show();
     }
 
@@ -2449,8 +2449,8 @@ public class MainHook {
                 if (shadowHookResult == 12
                     && "2.0.0".equals(ShadowHook.getVersion())
                     && isHoudiniEnvironment()) {
-                    message = "装错了 HET 发布版本：当前模拟器需要 x86-houdini 版本。"
-                        + "请到 HET 发布页下载并安装文件名含 x86-houdini 的 APK，然后重启游戏。";
+                    message = "当前模拟器需要 x86-houdini 版本。"
+                        + "请到 Live A Hero Embed Trans 发布页下载并安装文件名含 x86-houdini 的 APK，然后重启游戏。";
                 } else {
                     message = "ShadowHook 初始化失败：错误码 " + shadowHookResult
                         + "（" + ShadowHook.toErrmsg(shadowHookResult)
@@ -2508,7 +2508,7 @@ public class MainHook {
                 Toast.makeText(sTargetContext, message, Toast.LENGTH_LONG).show();
             } else {
                 if (client != null) reportGameStartupFailure(client,
-                    "启动资源读取失败，请打开 HET 后重试：" + t.getMessage());
+                    "启动资源读取失败，请打开 Live A Hero Embed Trans 后重试：" + t.getMessage());
                 showWaitingForHet();
             }
         }

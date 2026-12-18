@@ -37,8 +37,8 @@
     <string name="continuation_wait">Generating response</string>
     <string name="continuation_cancel_generation">Cancel generation</string>
     <string name="continuation_loading">Loading…</string>
-    <string name="continuation_offline">HET is disconnected. Open HET to reconnect.</string>
-    <string name="continuation_admission_failed">HET could not accept this request.</string>
+    <string name="continuation_offline">The translation service is disconnected. Open Live A Hero Embed Trans to reconnect.</string>
+    <string name="continuation_admission_failed">The translation service could not accept this request.</string>
     <string name="continuation_playback_failed">Playback could not start at this choice.</string>
     <string name="continuation_error">Story continuation failed</string>
     <string name="continuation_record_source">Choice position</string>

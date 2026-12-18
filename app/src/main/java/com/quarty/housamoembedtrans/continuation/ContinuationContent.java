@@ -57,7 +57,7 @@ public final class ContinuationContent {
     private static StoryPrompt current(Context c, JSONObject node) throws Exception {
         StoryPrompt snapshot = snapshot(c,node);
         if (!snapshot.matchesNode(node))
-            throw new IOException("当前原剧本与 HET 中的 Scene 不一致");
+            throw new IOException("当前原剧本与翻译模块中的剧情不一致");
         return snapshot;
     }
 

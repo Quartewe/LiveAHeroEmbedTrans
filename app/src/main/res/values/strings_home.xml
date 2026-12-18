@@ -4,15 +4,15 @@
     <string name="primary_nav_home">Home</string>
 
     <string name="home_state_loading">Checking connection</string>
-    <string name="home_connection_loading">Reading HET runtime status…</string>
+    <string name="home_connection_loading">Checking translation service status…</string>
     <string name="home_state_connected">Game connected</string>
-    <string name="home_connection_ready">HET service ready · Ready to sync scenes</string>
+    <string name="home_connection_ready">Translation service ready · Scene sync available</string>
     <string name="home_state_waiting_game">Waiting for game</string>
-    <string name="home_connection_waiting_game">HET service ready · Start the game to sync scenes</string>
+    <string name="home_connection_waiting_game">Translation service ready · Start the game to sync scenes</string>
     <string name="home_state_waiting_service">Waiting for service</string>
-    <string name="home_connection_waiting_service">HET service is not ready yet · Please wait</string>
+    <string name="home_connection_waiting_service">Translation service is not ready yet · Please wait</string>
     <string name="home_state_syncing">Syncing scenes</string>
-    <string name="home_connection_syncing">HET service ready · Exchanging scene data</string>
+    <string name="home_connection_syncing">Translation service ready · Exchanging scene data</string>
 
     <string name="home_tasks_title">Tasks</string>
     <string name="home_tasks_description">View translations and summaries</string>
@@ -39,5 +39,5 @@
     <string name="home_app_version_pair">%1$s → %2$s</string>
 
     <string name="home_github_title">GitHub</string>
-    <string name="home_github_content_description">Open the upstream HousamoEmbedTrans repository</string>
+    <string name="home_github_content_description">Open the Live A Hero Embed Trans repository on GitHub</string>
 </resources>

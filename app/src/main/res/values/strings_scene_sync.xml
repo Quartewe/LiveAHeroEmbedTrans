@@ -5,7 +5,7 @@
     <string name="scene_sync_scope_online">Online sync with the game</string>
     <string name="scene_sync_scope_local">Game not connected. Start the game and wait for a connection before syncing.</string>
     <string name="scene_sync_scope_service_unavailable">Scene Sync service is unavailable</string>
-    <string name="scene_sync_scope_description">Compare game and HET scene versions, retain complete conflicts, and show the latest sync results below.</string>
+    <string name="scene_sync_scope_description">Compare game and app scene versions, retain complete conflicts, and show the latest sync results below.</string>
 
     <string name="scene_sync_policy_title">Conflict policy</string>
     <string name="scene_sync_policy_current">Current policy: %1$s</string>
@@ -19,10 +19,10 @@ Keep each conflict pending until you choose a complete candidate.</string>
     <string name="scene_sync_policy_game_description">Use the current game version for new and existing conflicts on the next sync.</string>
     <string name="scene_sync_policy_game_option">Prefer the game version
 Use the current game version for new and existing conflicts on the next sync.</string>
-    <string name="scene_sync_policy_het">Prefer the HET version</string>
-    <string name="scene_sync_policy_het_description">Use the current HET version for new and existing conflicts on the next sync.</string>
-    <string name="scene_sync_policy_het_option">Prefer the HET version
-Use the current HET version for new and existing conflicts on the next sync.</string>
+    <string name="scene_sync_policy_het">Prefer the app copy</string>
+    <string name="scene_sync_policy_het_description">Use the scene saved in the app for new and existing conflicts on the next sync.</string>
+    <string name="scene_sync_policy_het_option">Prefer the app copy
+Use the scene saved in the app for new and existing conflicts on the next sync.</string>
     <string name="scene_sync_policy_preview">Read-only preview policy</string>
     <string name="scene_sync_policy_unavailable">Policy unavailable</string>
     <string name="scene_sync_policy_load_failed">The current policy could not be read.</string>
@@ -43,7 +43,7 @@ Use the current HET version for new and existing conflicts on the next sync.</st
     <string name="scene_sync_preview_conflict_changes">Preview only · candidate differences are illustrative</string>
     <string name="scene_sync_preview_game_candidate">Game candidate · sample only
 Saved languages: zh-cn, en</string>
-    <string name="scene_sync_preview_het_candidate">HET candidate · sample only
+    <string name="scene_sync_preview_het_candidate">App copy · sample only
 Saved languages: zh-cn, en</string>
     <string name="scene_sync_preview_conflict_details">The real conflict payload is not read in the style preview. Candidate actions are disabled.</string>
 
@@ -64,8 +64,8 @@ Saved languages: zh-cn, en</string>
     <string name="scene_sync_result_failed">Scene Sync failed</string>
     <string name="scene_sync_result_unavailable">Scene Sync is unavailable</string>
 
-    <string name="scene_sync_direction_game_to_het">Game → HET</string>
-    <string name="scene_sync_direction_het_to_game">HET → Game</string>
+    <string name="scene_sync_direction_game_to_het">Game → App</string>
+    <string name="scene_sync_direction_het_to_game">App → Game</string>
     <string name="scene_sync_direction_bidirectional">Both sides</string>
     <string name="scene_sync_direction_local">Local</string>
     <string name="scene_sync_direction_unknown">Unknown direction</string>

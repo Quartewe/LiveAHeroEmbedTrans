@@ -158,7 +158,7 @@ public final class GameUpdateController {
             if (targetInstalled(resources) && plan.optBoolean("obbReady")) { finishUpdate(resources); return; }
             if (!resources.matches(plan.getJSONObject("source"))) throw new IOException("游戏安装已变化，请重新检查更新");
             if (plan.optBoolean("upgrade") && !context.getPackageManager().canRequestPackageInstalls()) {
-                publish(Phase.PERMISSION, "请允许 HET 安装应用，返回后继续。");
+                publish(Phase.PERMISSION, "请允许 Live A Hero Embed Trans 安装应用，返回后继续。");
                 return;
             }
             if (!plan.optBoolean("obbReady")) prepare(resources);
@@ -423,7 +423,7 @@ public final class GameUpdateController {
             : error instanceof GameUpdateResources.GameDisconnectedException ? Phase.NEED_GAME
             : error instanceof java.io.InterruptedIOException ? Phase.CANCELED : Phase.ERROR;
         String message = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
-        if (error instanceof android.content.pm.PackageManager.NameNotFoundException) message = "尚未安装游戏，请先安装游戏并启用 HET 模块。";
+        if (error instanceof android.content.pm.PackageManager.NameNotFoundException) message = "尚未安装游戏，请先安装游戏并启用翻译模块。";
         try {
             if (plan != null && !completionOnly) {
                 plan.put("error", message);

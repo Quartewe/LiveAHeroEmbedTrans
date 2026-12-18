@@ -16,11 +16,11 @@
     <string name="game_update_complete">更新完成</string>
     <string name="game_update_connect">先连接游戏</string>
     <string name="game_update_signature">当前安装包签名不同</string>
-    <string name="game_update_permission">允许 HET 安装更新</string>
+    <string name="game_update_permission">允许 Live A Hero Embed Trans 安装更新</string>
     <string name="game_update_canceled">下载已取消</string>
     <string name="game_update_incomplete">更新尚未完成</string>
     <string name="game_update_versions">%1$s　→　%2$s</string>
-    <string name="game_update_version">放学后召唤师 %1$s</string>
+    <string name="game_update_version">Live A Hero %1$s</string>
     <string name="game_update_progress">%1$.1f / %2$.1f MB · %3$d%%</string>
     <string name="game_update_download_step">下载并校验资源</string>
     <string name="game_update_obb_step">保存 OBB 资源</string>

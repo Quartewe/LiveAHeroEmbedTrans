@@ -349,6 +349,6 @@ final class GameUpdateResources implements AutoCloseable {
         SignatureMismatchException() { super("发布的修补包签名与当前游戏不同，无法覆盖安装。请使用相同签名的修补包。"); }
     }
     static final class GameDisconnectedException extends IOException {
-        GameDisconnectedException() { super("请先启动已启用 HET 模块的游戏，连接后继续更新。"); }
+        GameDisconnectedException() { super("请先启动已启用翻译模块的游戏，连接后继续更新。"); }
     }
 }

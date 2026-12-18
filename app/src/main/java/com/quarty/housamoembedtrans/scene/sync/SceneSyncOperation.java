@@ -616,7 +616,7 @@ public final class SceneSyncOperation implements AutoCloseable {
         if (receipt == null
             || receipt.disposition
                 == SceneStore.MutationDisposition.DEFERRED) {
-            throw new DeferredSceneMutationException("HET Scene write");
+            throw new DeferredSceneMutationException("Local Scene write");
         }
     }
 
@@ -1539,7 +1539,7 @@ public final class SceneSyncOperation implements AutoCloseable {
         SceneStore.RawSceneSnapshot hetScene =
             sceneStore.readRawSceneSnapshot(sceneName);
         if (hetScene == null) {
-            throw new IOException("HET Scene snapshot is missing");
+            throw new IOException("Local Scene snapshot is missing");
         }
         byte[] gameHash = SceneDigest.sha256(gameScene.bytes);
         byte[] hetHash = SceneDigest.sha256(hetScene.bytes);
@@ -1584,7 +1584,7 @@ public final class SceneSyncOperation implements AutoCloseable {
                                 bytes
                             )
                         );
-                        requireCommittedApply(result, "HET conflict apply");
+                        requireCommittedApply(result, "Local conflict apply");
                     }
                 }
             );

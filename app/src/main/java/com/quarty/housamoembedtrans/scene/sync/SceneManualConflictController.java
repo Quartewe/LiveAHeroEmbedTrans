@@ -225,7 +225,7 @@ public final class SceneManualConflictController {
                     }
                     if (result == null || !result.success) {
                         throw new IOException(
-                            "manual HET apply was not successful"
+                            "manual application of the local copy failed"
                         );
                     }
                     publishResolvedScene(

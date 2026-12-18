@@ -31,8 +31,8 @@
     <string name="continuation_wait">正在生成回应</string>
     <string name="continuation_cancel_generation">取消生成</string>
     <string name="continuation_loading">正在读取…</string>
-    <string name="continuation_offline">HET 已断开，请打开 HET 重新连接。</string>
-    <string name="continuation_admission_failed">HET 未能接收本次续写请求。</string>
+    <string name="continuation_offline">翻译服务已断开，请打开 Live A Hero Embed Trans 重新连接。</string>
+    <string name="continuation_admission_failed">翻译服务未能接收本次续写请求。</string>
     <string name="continuation_playback_failed">当前选项无法开始播放这段续写。</string>
     <string name="continuation_error">剧情续写失败</string>
     <string name="continuation_record_source">选项位置</string>

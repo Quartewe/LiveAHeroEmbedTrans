@@ -36,7 +36,7 @@ public final class LogExport implements AutoCloseable {
         }
         try (ZipOutputStream zip = new ZipOutputStream(output)) {
             client.bind();
-            if (!client.awaitConnected(10_000)) throw new IOException("HET service connection timed out");
+            if (!client.awaitConnected(10_000)) throw new IOException("Translation service connection timed out");
             IGameLogPort port = client.getGameLogPort();
             // Take the HET snapshot after connection so connection logs are included.
             List<DailyLogStore.Entry> entries = Log.snapshotRecent().get();
@@ -44,7 +44,7 @@ public final class LogExport implements AutoCloseable {
             int count = entries.size();
             if (port == null) {
                 zip.putNextEntry(new ZipEntry("game-unavailable.txt"));
-                zip.write("Game logs were not included: game is not connected to HET.\n"
+                zip.write("Game logs were not included: game is not connected to Live A Hero Embed Trans.\n"
                     .getBytes(StandardCharsets.UTF_8));
                 zip.closeEntry();
             } else {

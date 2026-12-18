@@ -5,7 +5,7 @@
     <string name="scene_sync_scope_online">已连接游戏，可在线同步</string>
     <string name="scene_sync_scope_local">尚未连接游戏；请先启动游戏，连接后再同步。</string>
     <string name="scene_sync_scope_service_unavailable">剧情同步服务不可用</string>
-    <string name="scene_sync_scope_description">比较游戏与 HET 的剧情版本，保留完整冲突，并在下方显示最新同步结果。</string>
+    <string name="scene_sync_scope_description">比较游戏与模块的剧情版本，保留完整冲突，并在下方显示最新同步结果。</string>
 
     <string name="scene_sync_policy_title">冲突策略</string>
     <string name="scene_sync_policy_current">当前策略：%1$s</string>
@@ -19,10 +19,10 @@
     <string name="scene_sync_policy_game_description">下一次同步使用游戏当前版本处理新旧冲突。</string>
     <string name="scene_sync_policy_game_option">优先使用游戏版本
 下一次同步使用游戏当前版本处理新旧冲突。</string>
-    <string name="scene_sync_policy_het">优先使用 HET 版本</string>
-    <string name="scene_sync_policy_het_description">下一次同步使用 HET 当前版本处理新旧冲突。</string>
-    <string name="scene_sync_policy_het_option">优先使用 HET 版本
-下一次同步使用 HET 当前版本处理新旧冲突。</string>
+    <string name="scene_sync_policy_het">优先使用模块副本</string>
+    <string name="scene_sync_policy_het_description">下次同步时，所有新旧冲突都以模块中保存的剧情为准。</string>
+    <string name="scene_sync_policy_het_option">优先使用模块副本
+下次同步时，所有新旧冲突都以模块中保存的剧情为准。</string>
     <string name="scene_sync_policy_preview">只读预览策略</string>
     <string name="scene_sync_policy_unavailable">策略不可用</string>
     <string name="scene_sync_policy_load_failed">无法读取当前策略。</string>
@@ -43,7 +43,7 @@
     <string name="scene_sync_preview_conflict_changes">仅为预览 · 候选差异为示意内容</string>
     <string name="scene_sync_preview_game_candidate">游戏候选 · 仅为样例
 已保存语言：zh-cn、en</string>
-    <string name="scene_sync_preview_het_candidate">HET 候选 · 仅为样例
+    <string name="scene_sync_preview_het_candidate">模块副本 · 仅为样例
 已保存语言：zh-cn、en</string>
     <string name="scene_sync_preview_conflict_details">样式预览不会读取真实冲突内容；候选操作已禁用。</string>
 
@@ -64,8 +64,8 @@
     <string name="scene_sync_result_failed">剧情同步失败</string>
     <string name="scene_sync_result_unavailable">剧情同步不可用</string>
 
-    <string name="scene_sync_direction_game_to_het">游戏 → HET</string>
-    <string name="scene_sync_direction_het_to_game">HET → 游戏</string>
+    <string name="scene_sync_direction_game_to_het">游戏 → 模块</string>
+    <string name="scene_sync_direction_het_to_game">模块 → 游戏</string>
     <string name="scene_sync_direction_bidirectional">双方</string>
     <string name="scene_sync_direction_local">本地</string>
     <string name="scene_sync_direction_unknown">方向未知</string>
