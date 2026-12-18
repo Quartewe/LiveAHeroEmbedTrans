@@ -1,4 +1,22 @@
 {
-    "version": 1,
-    "files": []
+  "version": 1,
+  "files": [
+    "quest_main24_1.json",
+    "quest_main24_2.json",
+    "quest_main24_3.json",
+    "quest_main24_4.json",
+    "quest_main24_5.json",
+    "quest_main24_6.json",
+    "quest_main24_7.json",
+    "quest_main24_8.json",
+    "quest_main24_9.json",
+    "quest_main24_10.json",
+    "quest_main24_11.json",
+    "quest_main24_12.json",
+    "quest_main24_13.json",
+    "quest_main_24_subquest_xenoakashi.json",
+    "quest_main_24_subquest_loren.json",
+    "quest_main_24_subquest_norbrand.json",
+    "contexts/main_story_part2_chapter_04.json"
+  ]
 }
