@@ -22,6 +22,26 @@
 
 此架构的构建、归档静态核对和真实设备验证分别记录，旧接入路线的设备结果不代表本次快照启动已验收。
 
+## 安装包签名
+
+> [!WARNING]
+> 未配置签名 Secrets 时，本仓库的 Release APK 使用**公开测试签名**，仅供社区测试。密钥随源码公开，任何人都可以签出相同指纹的安装包。请从可信的发布页下载，尤其是在授予 Root 权限前。证书指纹只能用于核对签名是否一致，不能证明包的来源。
+
+发布说明会列出实际签名证书的 SHA-256。使用同一签名、包名和递增版本号时可以覆盖升级。切换到维护者自己的签名时，请**先导出需要保留的剧情、词典等数据，卸载旧版后重新安装**。卸载会清除模块私有数据。[Android 应用签名说明](https://developer.android.com/studio/publish/app-signing)
+
+公开测试证书 SHA-256 为 `c4cf3c89d1ebaa0e27902f1118cb6fea09341948317ee1f3d0c87f8cc6e664c9`。
+
+维护者在 GitHub Actions 的仓库 Secrets 中配置以下四项即可自动切换到私有签名。请自行保管正式密钥，勿将其加入仓库。
+
+| Secret | 内容 |
+| --- | --- |
+| `SIGNING_KEYSTORE_BASE64` | 正式 keystore 文件的单行 Base64 |
+| `SIGNING_STORE_PASSWORD` | keystore 密码 |
+| `SIGNING_KEY_ALIAS` | 签名密钥别名 |
+| `SIGNING_KEY_PASSWORD` | 签名密钥密码 |
+
+[发版工作流](.github/workflows/release.yml)由版本标签触发。四项全部为空时使用仓库内固定的 `tools/signing/lah-public-test.jks`。只填部分、密钥无效或两种 APK 的证书不一致时停止发布。两条签名路径都执行 `assembleRelease` 并保留 `RelWithDebInfo` 原生符号。本地 Debug 签名独立于该流程。
+
 ## 本地开发
 
 在 Windows 上按运行环境选择构建参数。

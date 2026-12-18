@@ -12,6 +12,9 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  PUBLIC_TEST_SHA256: c4cf3c89d1ebaa0e27902f1118cb6fea09341948317ee1f3d0c87f8cc6e664c9
+
 jobs:
   version:
     runs-on: ubuntu-24.04
@@ -86,7 +89,8 @@ jobs:
           "$sdkmanager_path" --sdk_root="$ANDROID_HOME" \
             'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
 
-      - name: Restore signing keystore
+      - name: Select release signing key
+        id: signing
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
@@ -94,15 +98,21 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           python3 - <<'PY'
-          import base64, os
-          for name in ('SIGNING_KEYSTORE_BASE64', 'SIGNING_STORE_PASSWORD', 'SIGNING_KEY_ALIAS', 'SIGNING_KEY_PASSWORD'):
-              if not os.environ.get(name):
-                  raise SystemExit(f'Missing Actions Secret: {name}')
-          data = base64.b64decode(os.environ['SIGNING_KEYSTORE_BASE64'], validate=True)
-          path = os.path.join(os.environ['RUNNER_TEMP'], 'het-release.jks')
-          with open(path, 'wb') as output:
-              output.write(data)
-          os.chmod(path, 0o600)
+          import base64, os, pathlib
+          names = ('SIGNING_KEYSTORE_BASE64', 'SIGNING_STORE_PASSWORD', 'SIGNING_KEY_ALIAS', 'SIGNING_KEY_PASSWORD')
+          missing = [name for name in names if not os.environ.get(name)]
+          if missing and len(missing) != len(names):
+              raise SystemExit('Incomplete release signing configuration. Missing: ' + ', '.join(missing))
+          if missing:
+              print('::warning::Using the public LAH community test key. Anyone can sign APKs with it.')
+              data = pathlib.Path('tools/signing/lah-public-test.jks').read_bytes()
+          else:
+              data = base64.b64decode(os.environ['SIGNING_KEYSTORE_BASE64'], validate=True)
+          path = pathlib.Path(os.environ['RUNNER_TEMP']) / 'het-release.jks'
+          path.write_bytes(data)
+          path.chmod(0o600)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print('public_test=' + str(bool(missing)).lower(), file=output)
           PY
 
       - name: Build signed release APK
@@ -112,15 +122,29 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
+          if [[ "${{ steps.signing.outputs.public_test }}" == true ]]; then
+            export SIGNING_KEY_ALIAS=lah-public-test
+            export SIGNING_STORE_PASSWORD=public-test SIGNING_KEY_PASSWORD=public-test
+          fi
           bash ./gradlew :app:assembleRelease --no-daemon --no-configuration-cache --console=plain \
             "-PhetVersionName=$HET_VERSION_NAME" "-PhetVersionCode=$HET_VERSION_CODE" \
             "-PhetVariant=$HET_VARIANT"
 
       - name: Verify signature and collect APK
+        env:
+          PUBLIC_TEST: ${{ steps.signing.outputs.public_test }}
         run: |
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs \
+            app/build/outputs/apk/release/app-release.apk | tee "$RUNNER_TEMP/apk-verification.txt"
           python3 - <<'PY'
-          import json, os, pathlib, shutil
+          import json, os, pathlib, re, shutil
+          report = (pathlib.Path(os.environ['RUNNER_TEMP']) / 'apk-verification.txt').read_text()
+          certs = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})$', report, re.M)
+          if len(certs) != 1:
+              raise SystemExit('Expected one APK signing certificate')
+          fingerprint = certs[0].lower()
+          if (fingerprint == os.environ['PUBLIC_TEST_SHA256']) != (os.environ['PUBLIC_TEST'] == 'true'):
+              raise SystemExit('The APK certificate does not match the selected signing mode')
           directory = pathlib.Path('app/build/outputs/apk/release')
           metadata = json.loads((directory / 'output-metadata.json').read_text())
           outputs = metadata['elements']
@@ -130,7 +154,9 @@ jobs:
           if apk['versionName'] != os.environ['HET_VERSION_NAME'] or apk['versionCode'] != int(os.environ['HET_VERSION_CODE']):
               raise SystemExit('APK version does not match the pushed tag')
           pathlib.Path('dist').mkdir(exist_ok=True)
-          shutil.copy2(directory / apk['outputFile'], pathlib.Path('dist') / os.environ['APK_NAME'])
+          target = pathlib.Path('dist') / os.environ['APK_NAME']
+          shutil.copy2(directory / apk['outputFile'], target)
+          target.with_suffix('.signer').write_text(fingerprint)
           PY
 
       - name: Check native debug information before archiving
@@ -145,7 +171,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: LiveAHeroEmbedTrans-${{ github.ref_name }}-${{ matrix.variant }}
-          path: dist/*.apk
+          path: |
+            dist/*.apk
+            dist/*.signer
           if-no-files-found: error
           retention-days: 30
 
@@ -190,6 +218,16 @@ jobs:
             if (files.length !== names.length || names.some(name => !files.includes(name))) {
               throw new Error('Expected both the ARM64 and Houdini compatibility APKs');
             }
+            const fingerprints = names.map(name =>
+              fs.readFileSync('dist/' + name.replace(/\.apk$/, '.signer'), 'utf8').trim());
+            const fingerprint = fingerprints[0];
+            if (!/^[0-9a-f]{64}$/.test(fingerprint) || fingerprints[1] !== fingerprint) {
+              throw new Error('Both APKs must have the same signing certificate');
+            }
+            const certificate = `签名证书 SHA-256 \`${fingerprint}\``;
+            const signingNotice = fingerprint === process.env.PUBLIC_TEST_SHA256
+              ? '> [!WARNING]\n> 当前 APK 使用公开测试签名，仅供社区测试。任何人都能用此密钥签名，请仅从可信发布页下载。改用私有签名后，请先导出数据，卸载旧版再安装。\n\n' + certificate
+              : certificate;
             const releases = await github.paginate(github.rest.repos.listReleases, {
               owner, repo, per_page: 100
             });
@@ -197,12 +235,17 @@ jobs:
             if (!release) {
               ({ data: release } = await github.rest.repos.createRelease({
                 owner, repo, tag_name: tag, name: tag,
-                draft: true, prerelease, generate_release_notes: true
+                draft: true, prerelease, body: signingNotice, generate_release_notes: true
               }));
             }
             const assets = await github.paginate(github.rest.repos.listReleaseAssets, {
               owner, repo, release_id: release.id, per_page: 100
             });
+            // A retry may keep an APK already uploaded before a change of key.
+            if (assets.some(asset => names.includes(asset.name)) &&
+                !(release.body || '').includes(certificate)) {
+              throw new Error('Existing APK signature is different or unknown. Check the release assets before retrying.');
+            }
             for (const name of names) {
               const existing = assets.find(asset => asset.name === name);
               if (existing && existing.state !== 'uploaded') {
@@ -220,9 +263,9 @@ jobs:
             }
             const downloadNotice = '模拟器用户下载 `x86-houdini` 版本，手机用户下载 `arm64-v8a` 版本。';
             const currentBody = release.body || '';
-            const body = currentBody.includes(downloadNotice)
-              ? currentBody
-              : `${downloadNotice}\n\n${currentBody}`;
+            const body = [downloadNotice, signingNotice]
+              .filter(text => !currentBody.includes(text))
+              .concat(currentBody).join('\n\n');
             if (release.draft || release.prerelease !== prerelease || body !== currentBody) {
               await github.rest.repos.updateRelease({
                 owner, repo, release_id: release.id, draft: false, prerelease, body,

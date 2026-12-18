@@ -12,6 +12,8 @@
 *.apk
 *.aab
 *.jks
+# Only this deliberately public, fixed community test key belongs in Git.
+!/tools/signing/lah-public-test.jks
 *.keystore
 /.github/*
 !/.github/workflows/
