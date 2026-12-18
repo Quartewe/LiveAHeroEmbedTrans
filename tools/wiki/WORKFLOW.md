@@ -1,4 +1,7 @@
-# 按角色名单更新 CharDict
+# 按角色名单更新 CharDict（仅限 Housamo）
+
+> [!WARNING]
+> 这些脚本随 HET 上游保留，数据源是 `wikiwiki.jp/housamo/`，角色字段也按 Housamo 设计。在 LAH 工作区运行写入步骤会把其他游戏的资料写入 `app/src/main/assets/term/chardict.json`。仅在 HET 工作区执行下述流程。LAH 请通过管理页导入自己的词典。
 
 供 AI 按顺序执行。输入可以是官方活动 URL，或用户本次指定的角色日文原名（Wiki 页面名），不扫描全站，不调用翻译 API。这里的“提交”仅指写入本地 `app/src/main/assets/term/chardict.json`，不执行 Git commit 或 push。
 

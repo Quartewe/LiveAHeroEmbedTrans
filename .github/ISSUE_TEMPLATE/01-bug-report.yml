@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        请先查看 [使用说明与常见问题](https://github.com/Quartewe/HousamoEmbedTrans#readme)，并搜索已有 issue。
+        请先查看 [安装与使用说明](https://github.com/Quartewe/LiveAHeroEmbedTrans#readme)，并搜索已有 issue。
         单纯的翻译措辞、角色名或术语错误，请使用「翻译与术语纠错」表单。每个 issue 尽量描述一个问题。
         日志和截图会公开展示，上传前请移除 API Key、Authorization、账号凭据和其他隐私信息。
   - type: textarea
@@ -23,9 +23,9 @@ body:
       label: 复现步骤
       description: 按顺序描述触发过程；若只发生过一次，请说明当时的操作和发生频率。
       placeholder: |
-        1. 打开 HET，确认首页的连接状态为……
+        1. 打开 Live A Hero Embed Trans，确认首页的连接状态为……
         2. 进入游戏中的……
-        3. 在 HET 或游戏中执行……
+        3. 在模块或游戏中执行……
         4. 出现……
         发生频率：每次 / 偶尔 / 仅一次
     validations:
@@ -40,16 +40,16 @@ body:
   - type: input
     id: het-version
     attributes:
-      label: HET 版本
+      label: 模块版本
       description: 填写具体版本号；自行构建时请附 commit。请勿只填写“最新版”。
     validations:
       required: true
   - type: input
     id: game-version
     attributes:
-      label: 游戏版本与运行时资源版本
-      description: 游戏版本见系统应用信息，运行时资源版本见 HET 首页；无法获取或不适用时请说明。
-      placeholder: 游戏版本：……；HET 首页资源版本：……
+      label: Live A Hero 游戏版本
+      description: 可在游戏的系统应用信息或模块首页查看，启动失败时请附错误提示。
+      placeholder: 例如 4.17.2（975）
     validations:
       required: true
   - type: dropdown
@@ -57,6 +57,7 @@ body:
     attributes:
       label: 模块运行方式
       options:
+        - Root（su）
         - LSPosed（root）
         - LSPatch（非 root）
         - 其他方式（请在下方说明）
@@ -72,7 +73,7 @@ body:
         设备型号：
         Android 版本 / 系统名称：
         LSPosed 或 LSPatch 的版本与分支：
-        Shizuku 版本（如使用）：
+        安装包类型（arm64-v8a 或 x86-houdini）：
         同时作用于游戏的其他模块（如有）：
     validations:
       required: true
@@ -93,7 +94,7 @@ body:
     attributes:
       label: 日志与截图
       description: |
-        在 HET 设置页左上角的日志导出入口保存日志 ZIP，再拖入此处；游戏闪退可补充游戏或系统崩溃日志。
+        在模块设置页的日志导出入口保存日志 ZIP，再拖入此处；游戏闪退可补充游戏或系统崩溃日志。
         可粘贴相关日志片段、错误文字或上传截图。无法提供日志时，可说明原因。上传前请检查隐私信息。
       placeholder: 拖入已检查的日志 ZIP 或截图，或粘贴相关日志片段。
   - type: textarea

@@ -1,4 +1,7 @@
-# Wiki 与角色词典工具
+# Wiki 与角色词典工具（仅限 Housamo）
+
+> [!WARNING]
+> 这些脚本随 HET 上游保留，数据源是 `wikiwiki.jp/housamo/`，角色字段也按 Housamo 设计。在 LAH 工作区运行写入步骤会把其他游戏的资料写入 `app/src/main/assets/term/chardict.json`。仅在 HET 工作区执行下述流程。LAH 请通过管理页导入自己的词典。
 
 正式操作步骤以 [WORKFLOW.md](WORKFLOW.md) 为准。使用现有 Python 3.10+ 和标准库，从仓库根目录执行。
 
