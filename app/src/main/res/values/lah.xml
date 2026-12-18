@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <bool name="app_updates_enabled">false</bool>
+    <bool name="app_updates_enabled">true</bool>
     <!-- The inherited OBB updater only understands Housamo packages. -->
     <bool name="game_updates_enabled">false</bool>
     <string name="updates_disabled">Updates disabled</string>
