@@ -2439,6 +2439,7 @@ public class MainHook {
             // Online signals must never repeat ShadowHook/native initialization.
             sNativeInitializationStarted = true;
             int shadowHookResult = ShadowHook.init(new ShadowHook.ConfigBuilder()
+                .setLibLoader(MainHook::loadModuleLibrary)
                 .setMode(ShadowHook.Mode.UNIQUE)
                 .build());
             Log.game("[HousamoTrans] ShadowHook init result=" + shadowHookResult
@@ -2461,7 +2462,7 @@ public class MainHook {
                 return;
             }
 
-            System.loadLibrary("housamo_trans");
+            loadModuleLibrary("housamo_trans");
             Log.game("[HousamoTrans] Native library loaded successfully.");
 
             sPreparedScenePort = preparedScenePort;
@@ -2569,6 +2570,17 @@ public class MainHook {
         sPreparedScenePort = null;
         sNativeResultConsumed = true;
         Log.game("[HousamoTrans] Native hooks ready; business ports published.");
+    }
+
+    private static void loadModuleLibrary(String name) {
+        Log.game("[HousamoTrans] Loading native library: " + name + " module=" + sModulePath);
+        try {
+            System.loadLibrary(name);
+        } catch (UnsatisfiedLinkError | SecurityException error) {
+            // ShadowHook converts loader exceptions to errno 100; retain the cause.
+            Log.e("HousamoTrans", "Native library load failed: " + name, error);
+            throw error;
+        }
     }
 
     private static void reportGameStartupFailure(
