@@ -73,10 +73,10 @@ target_compile_options(housamo_trans PRIVATE
 set_property(SOURCE src/main/jni/runtime/lah_page_rec.cpp
     APPEND PROPERTY COMPILE_OPTIONS -fexceptions)
 
-# Strip unused symbols
+# Keep release symbols for CI. AGP strips the copy packaged in the APK.
 target_link_options(housamo_trans PRIVATE
     -Wl,--gc-sections
-    -Wl,--strip-all
+    "$<$<NOT:$<CONFIG:RelWithDebInfo>>:-Wl,--strip-all>"
 )
 
 # Root has a short-lived executable injector and a separate in-game bootstrap.
