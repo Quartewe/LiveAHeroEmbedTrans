@@ -28,7 +28,8 @@ import java.util.Set;
 
 /** One import page's cancellable reader of the existing repository resources. */
 final class CommunityLibrary {
-    // Set this only after a LAH community repository is available.
+    // Keep imports disabled until LAH community translations are published.
+    private static final String BRANCH = "lah";
     private static final String REPO = "";
     private static final String API = "https://api.github.com/repos/" + REPO + "/git/trees/";
 
@@ -77,7 +78,7 @@ final class CommunityLibrary {
 
     List<Group> load() throws Exception {
         if (!isConfigured()) return Collections.emptyList();
-        JSONArray root = tree("master");
+        JSONArray root = tree(BRANCH);
         String resourceTree = childTree(root, "resource");
         if (resourceTree == null) throw new IOException("资源仓库没有剧情目录");
         JSONArray resources = tree(resourceTree);
@@ -119,7 +120,7 @@ final class CommunityLibrary {
             }
         } else {
             String url = new URI("https", "raw.githubusercontent.com",
-                "/" + REPO + "/master/" + asset.path, null).toASCIIString();
+                "/" + REPO + "/" + BRANCH + "/" + asset.path, null).toASCIIString();
             bytes = fetch(url, ManagementTransfer.MAX_DOCUMENT_BYTES);
         }
         checkOpen();
@@ -198,7 +199,7 @@ final class CommunityLibrary {
         connection.setConnectTimeout(20_000);
         connection.setReadTimeout(30_000);
         connection.setUseCaches(false);
-        connection.setRequestProperty("User-Agent", "HousamoEmbedTrans-CommunityImport");
+        connection.setRequestProperty("User-Agent", "LiveAHeroEmbedTrans-CommunityImport");
         try {
             checkOpen();
             int status = connection.getResponseCode();

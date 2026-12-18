@@ -27,9 +27,9 @@
         android:theme="@style/Theme.HousamoEmbedTrans">
 
         <!-- 设置入口 Activity -->
-        <activity android:name=".ui.GameUpdateActivity" android:enabled="@bool/updates_enabled" android:exported="false"
+        <activity android:name=".ui.GameUpdateActivity" android:enabled="@bool/game_updates_enabled" android:exported="false"
             android:theme="@style/Theme.HET.GameUpdate" />
-        <receiver android:name=".update.GameUpdateInstallReceiver" android:enabled="@bool/updates_enabled" android:exported="false" />
+        <receiver android:name=".update.GameUpdateInstallReceiver" android:enabled="@bool/game_updates_enabled" android:exported="false" />
         <activity
             android:name=".ui.CharacterDictionaryActivity"
             android:exported="false"

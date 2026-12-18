@@ -40,9 +40,9 @@ import java.util.concurrent.Executors;
 public final class HomeActivity extends AppCompatActivity {
     private static final String TAG = "HET.Home";
     private static final String GITHUB_URL =
-        "https://github.com/Quartewe/HousamoEmbedTrans";
+        "https://github.com/" + AppUpdateChecker.REPOSITORY;
     private static final String GITHUB_RELEASE_URL =
-        "https://github.com/Quartewe/HousamoEmbedTrans/releases/latest";
+        GITHUB_URL + "/releases/latest";
 
     private final SceneSyncRuntimeState runtimeState =
         SceneSyncRuntimeState.getInstance();
@@ -215,9 +215,13 @@ public final class HomeActivity extends AppCompatActivity {
             view -> onInjectionModeSelected("lsp"));
         findViewById(R.id.btn_home_mode_root).setOnClickListener(
             view -> onInjectionModeSelected("root"));
-        findViewById(R.id.card_home_game_update).setOnClickListener(view -> {
-            if (!stylePreview) startActivity(new Intent(this, GameUpdateActivity.class));
-        });
+        View gameUpdateCard = findViewById(R.id.card_home_game_update);
+        gameUpdateCard.setEnabled(getResources().getBoolean(R.bool.game_updates_enabled));
+        if (gameUpdateCard.isEnabled()) {
+            gameUpdateCard.setOnClickListener(view -> {
+                if (!stylePreview) startActivity(new Intent(this, GameUpdateActivity.class));
+            });
+        }
         renderControl.setOnClickListener(view -> onRenderControlClicked());
         findViewById(R.id.card_home_tasks).setOnClickListener(
             view -> openTasks()
@@ -239,10 +243,7 @@ public final class HomeActivity extends AppCompatActivity {
                 requestAppUpdateCheck();
             }
         });
-        if (!getResources().getBoolean(R.bool.updates_enabled)) {
-            findViewById(R.id.card_home_game_update).setEnabled(false);
-            updateCard.setEnabled(false);
-        }
+        updateCard.setEnabled(getResources().getBoolean(R.bool.app_updates_enabled));
         findViewById(R.id.card_home_github).setOnClickListener(view -> {
             if (!stylePreview) {
                 openExternal(GITHUB_URL);
@@ -661,7 +662,7 @@ public final class HomeActivity extends AppCompatActivity {
     }
 
     private void requestAppUpdateCheck() {
-        if (!getResources().getBoolean(R.bool.updates_enabled)
+        if (!getResources().getBoolean(R.bool.app_updates_enabled)
             || ioExecutor == null || stylePreview || appUpdateInProgress) {
             return;
         }
@@ -702,7 +703,7 @@ public final class HomeActivity extends AppCompatActivity {
         if (updateStatusView == null) {
             return;
         }
-        if (!getResources().getBoolean(R.bool.updates_enabled)) {
+        if (!getResources().getBoolean(R.bool.app_updates_enabled)) {
             updateStatusView.setText(R.string.updates_disabled);
             return;
         }

@@ -12,8 +12,9 @@ import java.nio.charset.StandardCharsets;
 
 /** Reads the tag of the repository's latest stable GitHub release. */
 final class AppUpdateChecker {
+    static final String REPOSITORY = "Quartewe/LiveAHeroEmbedTrans";
     static final String LATEST_RELEASE_API =
-        "https://api.github.com/repos/Quartewe/HousamoEmbedTrans/releases/latest";
+        "https://api.github.com/repos/" + REPOSITORY + "/releases/latest";
 
     private AppUpdateChecker() {
     }
@@ -26,7 +27,7 @@ final class AppUpdateChecker {
         connection.setConnectTimeout(5000);
         connection.setReadTimeout(5000);
         connection.setRequestProperty("Accept", "application/vnd.github+json");
-        connection.setRequestProperty("User-Agent", "HousamoEmbedTrans");
+        connection.setRequestProperty("User-Agent", "LiveAHeroEmbedTrans");
         try {
             int responseCode = connection.getResponseCode();
             if (responseCode < 200 || responseCode >= 300) {
